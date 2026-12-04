@@ -35,6 +35,18 @@ export async function runNovelPipeline(
   return data;
 }
 
+export async function resetNovelChapterRange(
+  id: string,
+  payload: { startOrder: number; endOrder: number },
+) {
+  const { data } = await apiClient.post<ApiResponse<{
+    resetCount: number;
+    startOrder: number;
+    endOrder: number;
+  }>>(`/novels/${id}/chapters/reset-range`, payload);
+  return data;
+}
+
 export async function getNovelPipelineJob(id: string, jobId: string) {
   const { data } = await apiClient.get<ApiResponse<PipelineJob>>(`/novels/${id}/pipeline/jobs/${jobId}`);
   return data;

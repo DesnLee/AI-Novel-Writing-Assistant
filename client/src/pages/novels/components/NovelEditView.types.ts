@@ -457,6 +457,8 @@ export interface PipelineTabViewProps {
   beatsStreamContent: string;
   onRunPipeline: (patch?: Partial<PipelineTabViewProps["pipelineForm"]>) => void;
   isRunningPipeline: boolean;
+  onResetChapterRange: (payload: { startOrder: number; endOrder: number; rerunAfterReset?: boolean }) => void;
+  isResettingChapterRange: boolean;
   pipelineMessage: string;
   pipelineJob?: PipelineJob;
   chapters: Chapter[];

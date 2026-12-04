@@ -8,6 +8,7 @@ import {
   optimizeNovelOutlinePreview,
   optimizeNovelStructuredOutlinePreview,
   reviewNovelChapter,
+  resetNovelChapterRange,
   runNovelPipeline,
   updateNovel,
   syncNovelVolumeChapters,
@@ -286,6 +287,19 @@ export function useNovelEditMutations({
     },
   });
 
+  const resetChapterRangeMutation = useMutation({
+    mutationFn: (payload: { startOrder: number; endOrder: number }) =>
+      resetNovelChapterRange(id, payload),
+    onSuccess: async (response) => {
+      setPipelineMessage(response.message ?? "章节已重置，可重新生成。");
+      await invalidateNovelDetail();
+      await queryClient.invalidateQueries({ queryKey: ["novels", "pipeline", id] });
+    },
+    onError: (error) => {
+      setPipelineMessage(error instanceof Error ? error.message : "章节重置失败，请重试。");
+    },
+  });
+
   const reviewMutation = useMutation({
     mutationFn: () =>
       reviewNovelChapter(id, selectedChapterId, {
@@ -337,6 +351,7 @@ export function useNovelEditMutations({
     createChapterMutation,
     deleteManualChapterMutation,
     runPipelineMutation,
+    resetChapterRangeMutation,
     reviewMutation,
     hookMutation,
   };

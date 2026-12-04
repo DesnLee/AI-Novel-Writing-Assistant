@@ -1,5 +1,6 @@
 import type { Router } from "express";
 import type { ApiResponse } from "@ai-novel/shared/types/api";
+import { explainModelError } from "@ai-novel/shared/errors";
 import { z } from "zod";
 import { AppError } from "../../../../middleware/errorHandler";
 import { validate } from "../../../../middleware/validate";
@@ -60,7 +61,13 @@ export function registerNovelChapterEditorRoutes(input: RegisterNovelChapterEdit
           next(new AppError(error.message, 400));
           return;
         }
-        next(error);
+        if (explainModelError(error)) {
+          next(error);
+          return;
+        }
+        console.error("[chapter-editor.workspace] unexpected error", error);
+        next(new AppError("章节编辑工作台加载失败，请稍后重试。", 502));
+        return;
       }
     },
   );
@@ -94,7 +101,13 @@ export function registerNovelChapterEditorRoutes(input: RegisterNovelChapterEdit
           next(new AppError(error.message, 400));
           return;
         }
-        next(error);
+        if (explainModelError(error)) {
+          next(error);
+          return;
+        }
+        console.error("[chapter-editor.continue-preview] unexpected error", error);
+        next(new AppError("AI 续写预览暂时失败，请稍后重试。", 502));
+        return;
       }
     },
   );
@@ -133,7 +146,13 @@ export function registerNovelChapterEditorRoutes(input: RegisterNovelChapterEdit
           next(new AppError(error.message, 400));
           return;
         }
-        next(error);
+        if (explainModelError(error)) {
+          next(error);
+          return;
+        }
+        console.error("[chapter-editor.ai-revision-preview] unexpected error", error);
+        next(new AppError("AI 修正预览暂时失败，请稍后重试。", 502));
+        return;
       }
     },
   );
@@ -169,7 +188,13 @@ export function registerNovelChapterEditorRoutes(input: RegisterNovelChapterEdit
           next(new AppError(error.message, 400));
           return;
         }
-        next(error);
+        if (explainModelError(error)) {
+          next(error);
+          return;
+        }
+        console.error("[chapter-editor.rewrite-preview] unexpected error", error);
+        next(new AppError("局部改写预览暂时失败，请稍后重试。", 502));
+        return;
       }
     },
   );

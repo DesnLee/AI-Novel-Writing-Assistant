@@ -7,10 +7,10 @@ import type {
 } from "@ai-novel/shared/types/novel";
 import type { StoryMacroPlan } from "@ai-novel/shared/types/storyMacro";
 import { buildDirectorCompletionProfile } from "@ai-novel/shared/types/directorCompletion";
-import { runStructuredPrompt } from "../../../prompting/core/promptRunner";
 import { logMemoryUsage } from "../../../runtime/memoryTelemetry";
 import { createVolumeChapterListPrompt } from "../../../prompting/prompts/novel/volume/chapterList.prompts";
 import { buildVolumeChapterListContextBlocks } from "../../../prompting/prompts/novel/volume/contextBlocks";
+import { runChapterListStructuredCall } from "./chapterListStructuredCall";
 import {
   inferRequiredChapterCountFromBeatSheet,
   resolveTargetChapterCount,
@@ -377,7 +377,7 @@ async function generateBeatChapterBlock(params: {
     preservedBeatChapterSummary: params.preservedBeatChapterSummary,
   };
 
-  const generated = await runStructuredPrompt({
+  const generated = await runChapterListStructuredCall({
     asset: createVolumeChapterListPrompt({
       targetChapterCount: params.beatPlan.chapterCount,
       targetBeatKey: params.beatPlan.beat.key,

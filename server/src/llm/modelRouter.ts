@@ -28,6 +28,7 @@ const TASK_TYPE_ALIASES: Partial<Record<TaskType, ModelRouteTaskType>> = {
 };
 
 export const MODEL_ROUTE_TASK_TYPES: ModelRouteTaskType[] = [
+  "default",
   "planner",
   "writer",
   "review",

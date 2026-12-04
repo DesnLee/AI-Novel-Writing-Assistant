@@ -6,6 +6,19 @@ type Database = Pick<PrismaClient, "directorNextRun" | "directorNextArtifact" | 
 
 type ContractText = Pick<ReturnType<typeof savedExecutionContract>, "taskSheet" | "sceneCards">;
 
+function legacyExecutionContractHash(rows: ReturnType<typeof savedExecutionContract>[]): string {
+  return artifactContentHash(rows.map((row) => ({
+    id: row.chapterId,
+    order: row.chapterOrder,
+    taskSheet: row.taskSheet,
+    sceneCards: row.sceneCards,
+    targetWordCount: row.targetWordCount,
+    mustAvoid: row.mustAvoid,
+    conflictLevel: row.conflictLevel,
+    revealLevel: row.revealLevel,
+  })));
+}
+
 /** Composition supplies the page owner's receipt fence, including transaction-local rechecks. */
 export type PageContractFence = (db: Pick<Database, "chapterArtifactSyncCheckpoint">,
   novelId: string, chapterId: string, execution?: ContractText) => Promise<void>;
@@ -49,7 +62,8 @@ export async function verifyConfirmedExecutionContract(
   const saved = await readExecutionContracts(db, contract);
   const mismatch = () => new Error("本批章节任务或场景与确认稿不符，请返回导演台重新核对。");
   if (!saved.some(row => row.chapterId === chapterId)) throw mismatch();
-  if (artifactContentHash(saved) === approval.contentHash) return true;
+  const savedHash = artifactContentHash(saved);
+  if (savedHash === approval.contentHash || legacyExecutionContractHash(saved) === approval.contentHash) return true;
   if (approval.status === "user_edited") {
     // Earlier edit receipts recorded only the first chapter. A multi-chapter receipt still
     // needs its preceding whole-batch sync as evidence for the other chapters.
@@ -79,7 +93,9 @@ export async function verifyConfirmedExecutionContract(
       if (!plan) throw mismatch();
       return {...row, taskSheet: plan.taskSheet, sceneCards: plan.sceneCards};
     });
-    if (source.length !== current.length || artifactContentHash(approved) !== approval.contentHash) throw mismatch();
+    const approvedHash = artifactContentHash(approved);
+    if (source.length !== current.length
+      || (approvedHash !== approval.contentHash && legacyExecutionContractHash(approved) !== approval.contentHash)) throw mismatch();
     for (const [i, row] of current.entries()) {
       const target = approved[i];
       await assertPageContract(tx, novelId, row.chapterId, target);

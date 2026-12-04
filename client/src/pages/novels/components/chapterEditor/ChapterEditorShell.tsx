@@ -671,9 +671,6 @@ export default function ChapterEditorShell(props: ChapterEditorShellProps) {
       repairBrief,
       selection: resolvedSelection,
       content: contentDraft,
-      provider: llm.provider,
-      model: llm.model,
-      temperature: llm.temperature,
     });
     lastPreviewDiagnosticRef.current = diagnosticCard;
     previewMutation.mutate(request);
@@ -738,9 +735,6 @@ export default function ChapterEditorShell(props: ChapterEditorShellProps) {
       cursorOffset,
       context: getParagraphWindow(normalizedContent, cursorRange),
       instruction: instruction?.trim() || undefined,
-      provider: llm.provider,
-      model: llm.model,
-      temperature: llm.temperature,
     };
     continuationMutation.mutate(request);
   };
@@ -756,9 +750,6 @@ export default function ChapterEditorShell(props: ChapterEditorShellProps) {
         contentSnapshot: normalizedContent,
         cursorOffset: offset,
         context: getParagraphWindow(normalizedContent, { from: offset, to: offset, text: "" }),
-        provider: llm.provider,
-        model: llm.model,
-        temperature: llm.temperature,
       });
       const data = response.data;
       if (!data) {
@@ -769,7 +760,7 @@ export default function ChapterEditorShell(props: ChapterEditorShellProps) {
     } catch {
       return null;
     }
-  }, [chapter, llm.model, llm.provider, llm.temperature, novelId]);
+  }, [chapter, novelId]);
 
   const handleRegenerate = () => {
     if (session.mode === "continuation" && lastContinuationRequestRef.current) {

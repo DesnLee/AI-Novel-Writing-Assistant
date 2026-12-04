@@ -1,6 +1,10 @@
 import type { ModelRouteTaskType } from "@ai-novel/shared/types/novel";
 
 export const MODEL_ROUTE_LABELS: Record<ModelRouteTaskType, { title: string; description: string }> = {
+  default: {
+    title: "默认大模型",
+    description: "未单独指定任务路由时统一使用这套模型配置。",
+  },
   planner: {
     title: "大纲策划",
     description: "先理解创作目标，再安排这一段创作该怎样推进。",

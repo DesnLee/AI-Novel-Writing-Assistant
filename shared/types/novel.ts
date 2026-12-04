@@ -218,6 +218,7 @@ export interface NovelAutoDirectorTaskSummary {
 }
 
 export type ModelRouteTaskType =
+  | "default"
   | "planner"
   | "writer"
   | "review"

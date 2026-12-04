@@ -388,7 +388,6 @@ export default function NovelAutoDirectorProgressPanel({
     ? (seedPayload.provider as LLMProvider)
     : null;
   const showBudgetRecovery = visualMode === "execution_failed"
-    && candidateSetupFlow
     && isBudgetExhaustedFailure
     && Boolean(onConfirmAndContinue);
   const budgetRecovery = useDirectorBudgetRecovery({

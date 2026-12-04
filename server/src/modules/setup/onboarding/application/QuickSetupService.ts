@@ -32,6 +32,7 @@ import {
 import { secretStore } from "../../../../services/settings/secretStore";
 
 const ROUTE_TEMPERATURES: Record<ModelRouteTaskType, number> = {
+  default: 0.7,
   planner: 0.3,
   writer: 0.8,
   review: 0.2,

@@ -47,6 +47,8 @@ interface PipelineTabProps {
   beatsStreamContent: string;
   onRunPipeline: (patch?: Partial<PipelineTabProps["pipelineForm"]>) => void;
   isRunningPipeline: boolean;
+  onResetChapterRange: (payload: { startOrder: number; endOrder: number; rerunAfterReset?: boolean }) => void;
+  isResettingChapterRange: boolean;
   pipelineMessage: string;
   pipelineJob?: PipelineJob;
   chapters: Chapter[];
@@ -120,6 +122,8 @@ export default function PipelineTab(props: PipelineTabProps) {
     beatsStreamContent,
     onRunPipeline,
     isRunningPipeline,
+    onResetChapterRange,
+    isResettingChapterRange,
     pipelineMessage,
     pipelineJob,
     chapters,
@@ -260,7 +264,7 @@ export default function PipelineTab(props: PipelineTabProps) {
         </CardContent>
       </Card>
 
-      <details className="group border-t border-border/60 pt-4">
+      <details className="group border-t border-border/60 pt-4" open>
         <summary className="cursor-pointer list-none">
           <CollapsibleSummary
             title="流水线配置、运行与模型设置"
@@ -416,6 +420,27 @@ export default function PipelineTab(props: PipelineTabProps) {
               <CardContent className="space-y-3">
                 <div className="flex flex-wrap gap-2">
                   <AiButton onClick={() => onRunPipeline()} disabled={isRunningPipeline || !hasCharacters}>启动批量生成</AiButton>
+                  <AiButton
+                    variant="secondary"
+                    onClick={() => {
+                      const startOrder = Math.max(1, pipelineForm.startOrder);
+                      const endOrder = Math.max(startOrder, pipelineForm.endOrder);
+                      const confirmed = window.confirm(
+                        `将清空第 ${startOrder}-${endOrder} 章正文和该范围生成记录，并立即按当前模型重新生成。确定继续吗？`,
+                      );
+                      if (!confirmed) {
+                        return;
+                      }
+                      onResetChapterRange({
+                        startOrder,
+                        endOrder,
+                        rerunAfterReset: true,
+                      });
+                    }}
+                    disabled={isRunningPipeline || isResettingChapterRange || !hasCharacters}
+                  >
+                    {isResettingChapterRange ? "重置中..." : "重置并重写当前范围"}
+                  </AiButton>
                   <AiButton
                     variant="outline"
                     onClick={() => {

@@ -424,6 +424,13 @@ export const pipelineRunSchema = llmGenerateSchema.extend({
   message: "起始章节必须小于或等于结束章节。",
 });
 
+export const resetChapterRangeSchema = z.object({
+  startOrder: z.number().int().min(1),
+  endOrder: z.number().int().min(1),
+}).refine((value) => value.startOrder <= value.endOrder, {
+  message: "起始章节必须小于或等于结束章节。",
+});
+
 const reviewIssueSchema = z.object({
   severity: z.enum(["low", "medium", "high", "critical"]),
   category: z.enum(["coherence", "repetition", "pacing", "voice", "engagement", "logic"]),

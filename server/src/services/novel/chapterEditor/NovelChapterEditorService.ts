@@ -14,6 +14,7 @@ import type {
   ChapterEditorTargetRange,
 } from "@ai-novel/shared/types/novel";
 import { runStructuredPrompt } from "../../../prompting/core/promptRunner";
+import { resolveModel } from "../../../llm/modelRouter";
 import {
   chapterEditorRewriteCandidatesPrompt,
   type ChapterEditorRewriteCandidatesPromptInput,
@@ -136,6 +137,7 @@ export class NovelChapterEditorService {
     input: ChapterEditorAiRevisionRequest,
     manuscriptContext?: import("@ai-novel/shared/types/manuscript").ManuscriptChapterRevisionContext,
   ): Promise<ChapterEditorAiRevisionResponse> {
+    const modelRoute = await this.resolveEditorModelRoute(input);
     const context = await this.workspaceService.loadContext(novelId, chapterId);
     const rawContent = input.contentSnapshot ?? context.chapter.content ?? "";
     const content = manuscriptContext ? rawContent : normalizeChapterContent(rawContent);
@@ -151,7 +153,9 @@ export class NovelChapterEditorService {
       ? (manuscriptContext ? {from:0,to:content.length,text:content} : createTargetRangeForWholeChapter(content))
       : resolveSelectionTargetRange(content, input.selection, !!manuscriptContext);
 
-    const resolvedIntent = manuscriptContext ? buildPresetIntent(input.presetOperation??"polish",["保留已发生事实、人物身份、因果、视角和原有结局；全书规划不等于本章事实。"],input.instruction) : await this.resolveRevisionIntent(input, context.macroContext, targetRange.text);
+    const resolvedIntent = manuscriptContext
+      ? buildPresetIntent(input.presetOperation ?? "polish", ["保留已发生事实、人物身份、因果、视角和原有结局；全书规划不等于本章事实。"], input.instruction)
+      : await this.resolveRevisionIntent(input, context.macroContext, targetRange.text, modelRoute);
     const contextWindow = input.scope === "selection"
       ? input.context ?? buildParagraphWindow(content, targetRange)
       : { beforeParagraphs: [], afterParagraphs: [] };
@@ -178,9 +182,9 @@ export class NovelChapterEditorService {
         constraintsText: buildConstraintsText(input.constraints),
       } satisfies ChapterEditorRewriteCandidatesPromptInput,
       options: {
-        provider: input.provider ?? "deepseek",
-        model: input.model,
-        temperature: input.temperature ?? 0.45,
+        provider: modelRoute.provider,
+        model: modelRoute.model,
+        temperature: modelRoute.temperature,
       },
     });
 
@@ -245,6 +249,7 @@ export class NovelChapterEditorService {
     chapterId: string,
     input: ChapterEditorCursorContinuationRequest,
   ): Promise<ChapterEditorCursorContinuationResponse> {
+    const modelRoute = await this.resolveEditorModelRoute(input);
     const context = await this.workspaceService.loadContext(novelId, chapterId);
     const content = normalizeChapterContent(input.contentSnapshot ?? context.chapter.content ?? "");
     if (!content.trim()) {
@@ -270,9 +275,9 @@ export class NovelChapterEditorService {
         macroContextSummary: buildMacroContextSummary(context.macroContext),
       } satisfies ChapterEditorContinuationPromptInput,
       options: {
-        provider: input.provider ?? "deepseek",
-        model: input.model,
-        temperature: input.temperature ?? 0.55,
+        provider: modelRoute.provider,
+        model: modelRoute.model,
+        temperature: modelRoute.temperature,
       },
     });
 
@@ -312,6 +317,7 @@ export class NovelChapterEditorService {
     input: ChapterEditorAiRevisionRequest,
     macroContext: ChapterEditorMacroContext,
     selectedText: string,
+    modelRoute: Awaited<ReturnType<NovelChapterEditorService["resolveEditorModelRoute"]>>,
   ): Promise<ChapterEditorAiRevisionIntent> {
     if (input.source === "preset") {
       const intent = buildPresetIntent(
@@ -341,12 +347,24 @@ export class NovelChapterEditorService {
         mustKeepConstraints: macroContext.mustKeepConstraints,
       } satisfies ChapterEditorUserIntentPromptInput,
       options: {
-        provider: input.provider ?? "deepseek",
-        model: input.model,
+        provider: modelRoute.provider,
+        model: modelRoute.model,
         temperature: 0.2,
       },
     });
 
     return result.output;
+  }
+
+  private async resolveEditorModelRoute(input: {
+    provider?: ChapterEditorAiRevisionRequest["provider"];
+    model?: string;
+    temperature?: number;
+  }) {
+    return resolveModel("default", {
+      ...(input.provider ? { provider: input.provider } : {}),
+      ...(input.model?.trim() ? { model: input.model.trim() } : {}),
+      ...(typeof input.temperature === "number" ? { temperature: input.temperature } : {}),
+    });
   }
 }

@@ -8,6 +8,7 @@ import {useLLMStore} from "@/store/llmStore";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {createDirectorCommandKey,submitDirectorCommand,type DirectorDriver} from "@/api/directorNext";
+import {resetNovelChapterRange, updateNovel} from "@/api/novel";
 import {queryKeys} from "@/api/queryKeys";
 import PanelDisclosure from "./panel/PanelDisclosure";
 import "./panel/directorStart.css";
@@ -30,6 +31,7 @@ export default function DirectorStart({novelId, estimatedChapterCount, nextChapt
 }) {
   const [story, setStory] = useState(initialStory), [count,setCount] = useState(Math.max(estimatedChapterCount ?? 30, nextChapter));
   const [production,setProduction] = useState(Boolean(suggestedRange)), [from,setFrom] = useState(suggestedRange?.from ?? nextChapter), [to,setTo] = useState(suggestedRange?.to ?? nextChapter);
+  const [resetBeforeRun, setResetBeforeRun] = useState(false);
   const [assisted,setAssisted] = useState(initialDriver === "assisted");
   const scopeId = useId();
   const [issuePolicyMode, setIssuePolicyMode] = useState<"inherit" | "quality_first" | "completion_first">("inherit");
@@ -41,14 +43,26 @@ export default function DirectorStart({novelId, estimatedChapterCount, nextChapt
   const budgetSettings = useQuery({queryKey: queryKeys.settings.directorChapterBudget, queryFn: getDirectorChapterBudgetSettings});
   const validBudget = !chapterBudget.trim() || directorChapterTokenLimitSchema.safeParse(Number(chapterBudget)).success;
   const mutation = useMutation({mutationFn: async () => {
-    if (!story.trim() || !model.provider || !model.model || !Number.isInteger(count) || count < 1) throw new Error("请填写故事方向、目标章数并选择模型。");
+    if (!story.trim() || !model.provider || !model.model || !Number.isInteger(count) || count < 1 || count > 2000) throw new Error("请填写故事方向、目标章数（1-2000）并选择模型。");
     if (production && (!Number.isInteger(from) || !Number.isInteger(to) || from < 1 || to < from || to > count)) throw new Error("请填写目标章数以内的有效章节范围。");
     if (!validVolumeCount) throw new Error("固定卷数须为 1–24 之间的整数，或留空由 AI 推荐。");
     if (!validBudget) throw new Error("单章 AI 用量上限须为 16,001 至 10,000,000 之间的整数。");
+    if (production && resetBeforeRun) {
+      await resetNovelChapterRange(novelId, { startOrder: from, endOrder: to });
+    }
+    if (estimatedChapterCount !== count) {
+      await updateNovel(novelId, { estimatedChapterCount: count });
+    }
     return submitDirectorCommand({type:"open_run",novelId,driver:assisted ? "assisted" : "auto",stepIdsInScope:null,idempotencyKey:createDirectorCommandKey(),
       launchInput:{storyInput:story.trim(),estimatedChapterCount:count,...(volumeCount ? {userPreferredVolumeCount:Number(volumeCount)} : {}),worldMode:world,targetMode:"opening",provider:model.provider,model:model.model,temperature:model.temperature,
         issuePolicyMode: issuePolicyMode === "inherit" ? undefined : issuePolicyMode,...(chapterBudget.trim() ? {chapterTokenLimit:Number(chapterBudget)} : {}),...(production ? {executionRange:{from,to}} : {})}});
-  },onSuccess: async()=>{await Promise.all([queries.invalidateQueries({queryKey:queryKeys.directorNext.summary(novelId)}),queries.invalidateQueries({queryKey:queryKeys.directorNext.detail(novelId)})]);}});
+  },onSuccess: async()=>{await Promise.all([
+    queries.invalidateQueries({queryKey:queryKeys.directorNext.summary(novelId)}),
+    queries.invalidateQueries({queryKey:queryKeys.directorNext.detail(novelId)}),
+    queries.invalidateQueries({queryKey:queryKeys.novels.detail(novelId)}),
+    queries.invalidateQueries({queryKey:["directorNovelMetadata",novelId]}),
+    queries.invalidateQueries({queryKey:["directorBookWorkspace",novelId]}),
+  ]);}});
   return <section id="director-start" className="grid min-w-0 gap-5">
     <div className="grid min-w-0 gap-3">
       <h2 className="text-lg font-semibold leading-snug">下一步创作</h2>
@@ -70,6 +84,10 @@ export default function DirectorStart({novelId, estimatedChapterCount, nextChapt
       <ArrowRight className="mb-3 size-4 text-muted-foreground" aria-hidden="true" />
       <StartField label="结束章"><Input className="director-start-control tabular-nums" type="number" min={from} max={count} value={to} onChange={e=>setTo(Number(e.target.value))}/></StartField>
     </div>}
+    {production ? <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4">
+      <span className="grid gap-1 text-sm font-medium">先清空目标范围正文再重写<span className="text-xs font-normal leading-5 text-muted-foreground">会清理所选章节正文与该范围衍生记录，再按当前设置生成。</span></span>
+      <input type="checkbox" className="size-4 shrink-0 accent-primary" checked={resetBeforeRun} onChange={e=>setResetBeforeRun(e.target.checked)}/>
+    </label> : null}
     <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4">
       <span className="grid gap-1 text-sm font-medium">按阶段确认结果<span className="text-xs font-normal leading-5 text-muted-foreground">{assisted ? "每个阶段由你确认后继续。" : "AI 将按本次范围自动推进。"}</span></span>
       <input type="checkbox" className="size-4 shrink-0 accent-primary" checked={assisted} onChange={e=>setAssisted(e.target.checked)}/>

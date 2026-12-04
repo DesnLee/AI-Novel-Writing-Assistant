@@ -7,11 +7,11 @@ import type { ChapterRouteWindowOptions, ChapterRouteWindowResult } from "../../
 import { buildVolumeWorkspaceDocument } from "../volumeWorkspaceDocument";
 import { loadGenerationContext } from "../generation";
 import { buildBeatGenerationPlans } from "../volumeChapterListGeneration";
-import { runStructuredPrompt } from "../../../../prompting/core/promptRunner";
 import { createVolumeChapterListPrompt } from "../../../../prompting/prompts/novel/volume/chapterList.prompts";
 import { buildVolumeChapterListContextBlocks } from "../../../../prompting/prompts/novel/volume/contextBlocks";
 import { assertOutlineReference, withOutlinePlanningState, type OutlinePlanningState } from "../../../../modules/planning/outline/constraints";
 import { OutlineOpenBookError } from "../../../../modules/planning/outline/openBook/domain/errors";
+import { runChapterListStructuredCall } from "../chapterListStructuredCall";
 
 export function findOutlineSlot(state: OutlinePlanningState, order: number) {
   return [...state.mapping.volumes, ...(state.mapping.runtimeVolumes ?? [])].find(s => order >= s.from && order <= s.to);
@@ -49,7 +49,7 @@ export async function ensureOutlineRouteWindow(novelId: string, from: number, op
       targetChapterEndOrder: localOrder, nextAvailableChapterOrder: localOrder,
       chapterSlots: [{volumeId: volume.id, chapterOrder: from}],
       reservedChapterTitles: workspace.volumes.flatMap(v => v.chapters.map(c => c.title))};
-    const generated = await runStructuredPrompt({asset: createVolumeChapterListPrompt({targetChapterCount: 1, targetBeatKey: beat.key,
+    const generated = await runChapterListStructuredCall({asset: createVolumeChapterListPrompt({targetChapterCount: 1, targetBeatKey: beat.key,
       targetBeatLabel: beat.label, characterIds: novel.characters.map(c => c.id!)}), promptInput,
       contextBlocks: buildVolumeChapterListContextBlocks(promptInput), options: {...options, novelId, volumeId: volume.id, taskId: options.taskId, entrypoint: "director_next", scope: "outline_slot"}});
     await assertOutlineReference(prisma, novelId, state.ref);

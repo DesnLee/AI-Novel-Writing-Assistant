@@ -547,9 +547,24 @@ export class NovelPipelineExecutor {
           await checkCancelled();
 
           let chapterResult: Awaited<ReturnType<ChapterRuntimeCoordinator["runPipelineChapter"]>> | null = null;
-          const savedUsage = runtimePayload.directorNext?.chapterUsage?.find(row => row.chapterId === chapter.id);
+          let savedUsage = runtimePayload.directorNext?.chapterUsage?.find(row => row.chapterId === chapter.id);
+          const chapterHasDraft = Boolean((chapter.content ?? "").trim());
+          if (savedUsage?.endJobTokens !== undefined && !chapterHasDraft && runtimePayload.directorNext?.chapterUsage) {
+            // A chapter reset clears prose; stale closed usage checkpoints must not force saved-quality recovery.
+            runtimePayload.directorNext.chapterUsage = runtimePayload.directorNext.chapterUsage.filter(row => row.chapterId !== chapter.id);
+            savedUsage = undefined;
+            await this.updateJobRequired(jobId, {
+              payload: this.stringifyPipelinePayload({
+                ...runtimePayload,
+                qualityAlertDetails,
+                replanAlertDetails,
+                recoverableRepairDetails,
+              }),
+            });
+          }
           const manualRevision = manuallyEditedChapterIds.has(chapter.id);
-          const recoveringSavedQuality = savedUsage?.endJobTokens !== undefined || manualRevision;
+          const recoveringSavedQuality = (savedUsage?.endJobTokens !== undefined && chapterHasDraft)
+            || (manualRevision && chapterHasDraft);
           if (recoveringSavedQuality) {
             try {
               if (savedUsage?.endJobTokens !== undefined) {

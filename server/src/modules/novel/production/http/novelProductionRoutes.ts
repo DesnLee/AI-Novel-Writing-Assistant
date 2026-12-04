@@ -25,6 +25,7 @@ interface RegisterNovelProductionRoutesInput {
   titleGenerateSchema: z.ZodTypeAny;
   beatGenerateSchema: z.ZodTypeAny;
   pipelineRunSchema: z.ZodTypeAny;
+  resetChapterRangeSchema: z.ZodTypeAny;
   hookGenerateSchema: z.ZodTypeAny;
   outlineGenerateSchema: z.ZodTypeAny;
   structuredOutlineSchema: z.ZodTypeAny;
@@ -42,6 +43,7 @@ export function registerNovelProductionRoutes(input: RegisterNovelProductionRout
     titleGenerateSchema,
     beatGenerateSchema,
     pipelineRunSchema,
+    resetChapterRangeSchema,
     hookGenerateSchema,
     outlineGenerateSchema,
     structuredOutlineSchema,
@@ -126,6 +128,100 @@ export function registerNovelProductionRoutes(input: RegisterNovelProductionRout
         if (forwardBusinessError(error, next)) {
           return;
         }
+        next(error);
+      }
+    },
+  );
+
+  router.post(
+    "/:id/chapters/reset-range",
+    validate({ params: idParamsSchema, body: resetChapterRangeSchema }),
+    async (req, res, next) => {
+      try {
+        const { id } = req.params as z.infer<typeof idParamsSchema>;
+        const { startOrder, endOrder } = req.body as { startOrder: number; endOrder: number };
+
+        const chapters = await prisma.chapter.findMany({
+          where: {
+            novelId: id,
+            order: { gte: startOrder, lte: endOrder },
+          },
+          select: { id: true, order: true },
+          orderBy: { order: "asc" },
+        });
+
+        if (chapters.length === 0) {
+          res.status(404).json({
+            success: false,
+            error: `未找到第 ${startOrder} - ${endOrder} 章。`,
+          } satisfies ApiResponse<null>);
+          return;
+        }
+
+        const chapterIds = chapters.map((item) => item.id);
+        const chapterOrders = chapters.map((item) => item.order);
+        const rangeScopePrefix = `chapters:${startOrder}-${endOrder}`;
+
+        await prisma.$transaction(async (tx) => {
+          await tx.chapter.updateMany({
+            where: { id: { in: chapterIds } },
+            data: {
+              content: "",
+              generationState: "planned",
+              chapterStatus: "unplanned",
+              repairHistory: null,
+              qualityScore: null,
+              continuityScore: null,
+              characterScore: null,
+              pacingScore: null,
+              riskFlags: null,
+              hook: null,
+            },
+          });
+
+          await tx.chapterSummary.deleteMany({ where: { novelId: id, chapterId: { in: chapterIds } } });
+          await tx.consistencyFact.deleteMany({ where: { novelId: id, chapterId: { in: chapterIds } } });
+          await tx.characterTimeline.deleteMany({ where: { novelId: id, chapterId: { in: chapterIds } } });
+          await tx.characterCandidate.deleteMany({ where: { novelId: id, sourceChapterId: { in: chapterIds } } });
+          await tx.characterFactionTrack.deleteMany({ where: { novelId: id, chapterId: { in: chapterIds } } });
+          await tx.characterRelationStage.deleteMany({ where: { novelId: id, chapterId: { in: chapterIds } } });
+          await tx.qualityReport.deleteMany({ where: { novelId: id, chapterId: { in: chapterIds } } });
+          await tx.auditReport.deleteMany({ where: { novelId: id, chapterId: { in: chapterIds } } });
+          await tx.chapterArtifactSyncCheckpoint.deleteMany({ where: { novelId: id, chapterId: { in: chapterIds } } });
+          await tx.stateChangeProposal.deleteMany({ where: { novelId: id, chapterId: { in: chapterIds } } });
+          await tx.openConflict.deleteMany({ where: { novelId: id, chapterId: { in: chapterIds } } });
+          await tx.storyStateSnapshot.deleteMany({ where: { novelId: id, sourceChapterId: { in: chapterIds } } });
+          await tx.directorNextQualityDebt.deleteMany({
+            where: { novelId: id, chapterOrder: { in: chapterOrders } },
+          });
+          await tx.directorNextArtifact.deleteMany({
+            where: {
+              novelId: id,
+              scope: { startsWith: rangeScopePrefix },
+            },
+          });
+        });
+
+        if (chapterOrders.length > 0) {
+          await prisma.novelFactEntry.deleteMany({
+            where: {
+              novelId: id,
+              chapterOrder: { in: chapterOrders },
+            },
+          });
+        }
+
+        const data = {
+          resetCount: chapters.length,
+          startOrder: chapters[0]?.order ?? startOrder,
+          endOrder: chapters.at(-1)?.order ?? endOrder,
+        };
+        res.status(200).json({
+          success: true,
+          data,
+          message: `已重置第 ${data.startOrder}-${data.endOrder} 章，可重新生成。`,
+        } satisfies ApiResponse<typeof data>);
+      } catch (error) {
         next(error);
       }
     },
@@ -278,6 +374,7 @@ export function registerNovelProductionRoutes(input: RegisterNovelProductionRout
         }
         const chapterIds = chapters.map((c) => c.id);
         const orders = chapters.map((c) => c.order);
+        const scopePrefixes = [...new Set(orders.map((order) => `chapters:${order}-${order}`))];
 
         // 2. 事务内清除章节本体数据
         await prisma.$transaction(async (tx) => {
@@ -305,9 +402,18 @@ export function registerNovelProductionRoutes(input: RegisterNovelProductionRout
           await tx.characterRelationStage.deleteMany({ where: { novelId: id, chapterId: { in: chapterIds } } });
           await tx.qualityReport.deleteMany({ where: { novelId: id, chapterId: { in: chapterIds } } });
           await tx.auditReport.deleteMany({ where: { novelId: id, chapterId: { in: chapterIds } } });
+          await tx.chapterArtifactSyncCheckpoint.deleteMany({ where: { novelId: id, chapterId: { in: chapterIds } } });
           await tx.stateChangeProposal.deleteMany({ where: { novelId: id, chapterId: { in: chapterIds } } });
           await tx.openConflict.deleteMany({ where: { novelId: id, chapterId: { in: chapterIds } } });
           await tx.storyStateSnapshot.deleteMany({ where: { novelId: id, sourceChapterId: { in: chapterIds } } });
+          await tx.directorNextQualityDebt.deleteMany({ where: { novelId: id } });
+          await tx.directorNextArtifact.deleteMany({
+            where: {
+              novelId: id,
+              OR: [{ scope: "book" }, { scope: { startsWith: "chapters:" } }, { scope: { startsWith: "manual:chapter:" } },
+                ...(scopePrefixes.length ? scopePrefixes.map(prefix => ({ scope: { startsWith: prefix } })) : [])],
+            },
+          });
         });
 
         // 3. 事务外清除事实账本（按 order 范围）

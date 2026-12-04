@@ -87,6 +87,10 @@ export function explainModelError(error: unknown): ModelErrorExplanation | null 
     return explanation("model_content_rejected", "模型服务拒绝了本次内容",
       "请检查本次输入和创作要求是否符合所用服务的内容规则，调整后重试。");
   }
+  if (/未配置\s*[^。\n]*api\s*key|缺少\s*[^。\n]*api\s*key|missing\s+[^\n]*api\s*key|api\s*key\s*(?:is\s*)?not\s*configured/i.test(message)) {
+    return explanation("model_authentication_failed", "模型服务密钥验证失败",
+      "请在“模型与厂商”中核对 API Key 是否有效，以及密钥与 API 地址是否属于同一个服务，保存后重新测试连接。");
+  }
   if (httpStatus === 401 || hasCode("invalid_api_key", "authentication_error")
     || /invalid[ _-]+api[ _-]+key|incorrect api key|authentication fail/i.test(message)) {
     return explanation("model_authentication_failed", "模型服务密钥验证失败",
