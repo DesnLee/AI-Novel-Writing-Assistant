@@ -1,38 +1,25 @@
-﻿import type {
-  NovelWorkflowMilestone,
-  NovelWorkflowMilestoneType,
-} from "@ai-novel/shared/types/novelWorkflow";
-import type {
-  DirectorDashboardAction,
-  DirectorDashboardMode,
-  DirectorDisplayStepStatus,
-} from "@ai-novel/shared/types/directorRuntime";
-import type { LLMProvider } from "@ai-novel/shared/types/llm";
 import {
+  UnifiedTaskDetail,
   DIRECTOR_CANDIDATE_SETUP_STEPS,
-  extractDirectorTaskSeedPayloadFromMeta,
-} from "@ai-novel/shared/types/novelDirector";
-import type { UnifiedTaskDetail } from "@ai-novel/shared/types/task";
-import { useQuery } from "@tanstack/react-query";
-import { ChevronDown } from "lucide-react";
+  extractDirectorTaskSeedPayloadFromMeta, NovelWorkflowMilestoneType, DirectorDashboardMode, DirectorDisplayStepStatus,
+  NovelWorkflowMilestone, LLMProvider, DirectorDashboardAction
+} from '@ai-novel/shared';
 import {
-  getDirectorTaskSnapshot,
-} from "@/api/novelDirector";
-import { queryKeys } from "@/api/queryKeys";
-import DirectorRuntimeProjectionCard from "@/components/autoDirector/DirectorRuntimeProjectionCard";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import AITakeoverContainer, { type AITakeoverMode } from "@/components/workflow/AITakeoverContainer";
-import {
-  isChapterTitleDiversitySummary,
-  resolveChapterTitleWarning,
-} from "@/lib/directorTaskNotice";
-import { extractWorkflowActivityTags } from "@/lib/novelWorkflowActivityTags";
-import { useDirectorChapterTitleRepair } from "@/hooks/useDirectorChapterTitleRepair";
-import { useDirectorBudgetRecovery } from "@/hooks/useDirectorBudgetRecovery";
-import NovelDirectorPreparationJourney, {
-  type DirectorPreparationStepStatus,
-} from "./NovelDirectorPreparationJourney";
+  DirectorPreparationStepStatus,
+  NovelDirectorPreparationJourney
+} from '@/pages/novels/components/directorWorkspace';
+import AITakeoverContainer, {AITakeoverMode} from '@/components/workflow/AITakeoverContainer.tsx';
+import {resolveChapterTitleWarning, isChapterTitleDiversitySummary} from '@/lib/directorTaskNotice.ts';
+import {useDirectorChapterTitleRepair} from '@/hooks/useDirectorChapterTitleRepair.ts';
+import {queryKeys} from '@/api/queryKeys.ts';
+import {useQuery} from '@tanstack/react-query';
+import {getDirectorTaskSnapshot} from '@/api/novelDirector.ts';
+import {extractWorkflowActivityTags} from '@/lib/novelWorkflowActivityTags.ts';
+import {useDirectorBudgetRecovery} from '@/hooks/useDirectorBudgetRecovery.ts';
+import {Badge} from '@/components/ui/badge.tsx';
+import {ChevronDown} from 'lucide-react';
+import DirectorRuntimeProjectionCard from '@/components/autoDirector/DirectorRuntimeProjectionCard.tsx';
+import {Button} from '@/components/ui/button.tsx';
 
 type DirectorExecutionViewMode = "execution_progress" | "execution_failed";
 

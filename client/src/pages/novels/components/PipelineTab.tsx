@@ -1,19 +1,4 @@
-import type { ReactNode } from "react";
-import { TaskRecordActions } from "@/components/taskQueue/TaskRecordActions";
-import type { Chapter, NovelBible, PipelineJob, PlotBeat, QualityScore, ReviewIssue } from "@ai-novel/shared/types/novel";
-import AiButton from "@/components/common/AiButton";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import LLMSelector from "@/components/common/LLMSelector";
-import StreamOutput from "@/components/common/StreamOutput";
-import CollapsibleSummary from "./CollapsibleSummary";
-import WorldInjectionHint from "./WorldInjectionHint";
-import { getLowScoreChapterRange, getPipelineStageState, PIPELINE_STAGE_ITEMS } from "./pipelineTab.utils";
-import DirectorTakeoverEntryPanel from "./DirectorTakeoverEntryPanel";
-import SelectControl from "@/components/common/SelectControl";
-import NovelDirectorIssuePolicyCard from "./NovelDirectorIssuePolicyCard";
+export {PipelineTab as default} from "./qualityPipeline";
 
 interface PipelineTabProps {
   novelId: string;
