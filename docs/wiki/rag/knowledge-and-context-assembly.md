@@ -15,6 +15,10 @@
 ## 当前规则
 
 - `知识库` 是向量化资料的独立管理入口，负责文档、版本、索引任务、健康状态和 Embedding/RAG 配置。
+- Embedding 模型名允许直接填写服务商未枚举出的兼容模型；远端模型列表只作为建议和补全，不能覆盖用户已填写且已保存的自定义名称。
+- 向量库通过统一 `VectorStoreService` 门面接入。当前支持 Qdrant 与 SurrealDB；两者必须提供同一组 ensure collection、upsert、delete、search、read-only assertion 和 health 能力。上层索引与 Hybrid Retrieval 不得按具体数据库分叉。
+- 向量库切换、连接目标变化、集合变化和 Embedding 模型变化会使检索身份变化并触发按配置重建；不同后端之间不做隐式迁移，切换前后的索引需要在目标库重新生成。
+- SurrealDB 通过 HTTP `/sql` 接口写入向量与 payload，使用集合维度元记录防止错误覆盖；创建 `HNSW DIMENSION ... DIST COSINE` 索引并通过 KNN + cosine similarity 检索。字段过滤、payload 字段和结果映射必须与 Qdrant 保持一致。
 - 上传资料应形成 `KnowledgeDocument` 和版本概念；在线检索只针对当前激活版本。
 - 归档知识文档是可恢复状态，不删除 `KnowledgeDocumentVersion` 原文；归档会移出默认检索、资料选择和拆书入口，并在 RAG 已启用时排队清理已有分块。
 - 文档上传、版本切换和归档恢复只有 RAG 已启用时才能标记为 `queued` 并创建索引任务；RAG 关闭时统一保留 `idle`，不得制造没有消费者的永久排队状态。手动重建是作者明确要求处理该资料的动作：即使检索此前被暂停，也应先恢复检索、启动 worker，再创建重建任务。
@@ -25,7 +29,7 @@
 - 业务调用显式传入 `ownerTypes` 时，`ownerTypes` 是硬范围。只有未传 `ownerTypes`、显式包含 `knowledge_document`，或显式传入 `knowledgeDocumentIds` 时，知识库文档才参与检索。
 - 小说/世界观自身的 RAG 内容仍保留，并与知识库检索结果融合排序。
 - 拆书发布文档可以携带结构化预分块 `preChunks`。这些分块必须把 `structuredData` 里的题材、卖点、目标读者、优势、短板、人物功能和章节锚点转成统一 facet，字段名只能使用 `genreTags / sellingPointTags / targetReaders / strengths / weaknesses / characterRole / chapterAnchor`。
-- `KnowledgeChunk.metadataJson` 记录 facet 和 anchor 原始结构；`KnowledgeChunk.facetKeys` 记录可过滤的 `|key=value|` 文本；`KnowledgeChunk.chapterAnchor` 记录章节序号字符串。Qdrant payload 与本地 chunk 元数据必须使用同一组 facet 字段名，避免向量过滤和关键词过滤分叉。
+- `KnowledgeChunk.metadataJson` 记录 facet 和 anchor 原始结构；`KnowledgeChunk.facetKeys` 记录可过滤的 `|key=value|` 文本；`KnowledgeChunk.chapterAnchor` 记录章节序号字符串。向量库 payload 与本地 chunk 元数据必须使用同一组 facet 字段名，避免向量过滤和关键词过滤分叉。
 - 下游需要按拆书维度精确召回时，应优先调用 `HybridRetrievalService.retrieveByFacet({ query, facets, ...scope })`，而不是在各业务服务里手写 `facetKeys` 过滤条件。facet 命中为空时，检索服务保留无 facet 回退，避免历史 chunk 因缺少 facet 而完全不可召回。
 - `HybridRetrievalService.retrieve({ facets })` 应同时把 facet 过滤传给向量检索和关键词检索。老 chunk 没有 facet 时，带 facet 的检索可能为空；此时必须回退到无 facet 过滤的召回，保证旧资料不会被完全屏蔽。
 - RAG 召回应按采样率写入 `RagRetrievalTrace`，用于后续诊断召回质量。trace 只保存 query digest、按配置截断的 query preview、检索范围、候选数量、最终 hits 摘要、各阶段耗时和 fallback / reranker 标记；hits 只能保存 chunkId、rank、score、owner，不保存 chunk 正文。
@@ -35,7 +39,7 @@
 - reranker trace 必须记录 `rerankerUsed`、`rerankerMs`、输入候选数、输出候选数和失败摘要。`rerankerUsed=false` 只能说明本次未使用或 fail-open，不能直接解释为基础检索失败。
 - 上下文化检索默认关闭。开启后，索引阶段为每个 chunk 生成 `contextPrefix`，并构造 `searchText = contextPrefix + chunkText` 用于 embedding；原始 `chunkText` 仍作为返回正文和用户可读证据。
 - `contextPrefix` 必须通过 Prompt Registry 中的结构化 prompt 生成，RAG service 不得内联业务 prompt。前缀只补足小说、世界、章节、角色、知识文档标题、事实类型等检索定位信息，不得添加输入资料中不存在的新剧情事实。
-- 第一版上下文化信息不改数据库表结构：`contextPrefix / contextVersion / contextSourceHash / searchText` 写入 Qdrant payload，并同步放入 `KnowledgeChunk.metadataJson`。关键词检索可在 `chunkText` 与 `metadataJson` 中查找查询词；启用上下文化后需要重建索引才会生效。
+- 第一版上下文化信息不改数据库表结构：`contextPrefix / contextVersion / contextSourceHash / searchText` 写入当前向量库 payload，并同步放入 `KnowledgeChunk.metadataJson`。关键词检索可在 `chunkText` 与 `metadataJson` 中查找查询词；启用上下文化后需要重建索引才会生效。
 - RAG 质量改动必须有固定评测集做前后对比。评测至少覆盖角色事实、世界规则、章节连续性、风格设定和知识文档五类查询，输出 Hit@K、MRR、Context Precision、Context Recall 和 reranker 平均耗时。
 - Prompt 模板只声明需要哪些上下文；Context Broker / Resolver 负责读取、预算、过滤、摘要和组装。
 - RAG 与上下文组装的失败要在 preview 或 trace 中可解释，不能静默丢 required context。
@@ -53,6 +57,7 @@
 - Embedding 测试使用填写的服务商、模型、地址和密钥发起一次短文本向量请求，并验证返回非空有限数值向量。原配置地址按选中服务商已启用的保存地址、环境地址、默认地址依次解析；测试地址留空沿用原配置，不得回退到其他服务商。
 - 复用密钥前必须比较测试地址与原配置的 URL origin（协议、主机及有效端口，使用 URL API 规范化默认端口；路径变化不影响同源）。仅同源时允许复用已保存或环境变量密钥，原配置地址无法解析时禁止复用。跨源只发送用户为新地址明确填写的密钥；免密服务可不带密钥测试，需鉴权的模型提示填写，Qdrant 返回鉴权失败时提示检查 Key。不能用新填写的地址反向替换原配置地址进行同源比较。
 - Qdrant 测试依次读取 `/readyz` 与 `/collections`，检查服务就绪及集合读取权限，不创建集合或写入资料。测试成功不代表写入权限、集合维度和完整检索链路通过。数据库 URL 和 Key 一起只读加载，以环境 URL/Key 作缺省，同样执行 origin 判断；勾选清除密钥优先于填写、保存及环境密钥，始终按无密钥测试。
+- SurrealDB 测试只对选定命名空间和数据库执行 `RETURN 1` 查询；不创建表、索引或写入资料。已保存用户名与密码只在测试地址同源时复用，勾选清除密码始终按无密码测试。
 - 每次测试按配置超时执行，但最多等待 30 秒且不重试。不得跟随重定向转发密钥，不得把上游正文、异常原文或密钥返回前端。
 - 前端分别维护两个测试状态，等待时防止重复提交；相关输入变更或组件卸载时中止旧请求，旧结果不能作为新配置的成功依据。测试结果只说明本次草稿连接，不代表设置已保存。
 

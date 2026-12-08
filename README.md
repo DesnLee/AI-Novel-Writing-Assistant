@@ -21,7 +21,7 @@
   <img src="https://img.shields.io/badge/Frontend-React%20%2B%20Vite-61DAFB?style=flat-square" alt="前端 · React + Vite" />
   <img src="https://img.shields.io/badge/AI-LangChain-0EA5E9?style=flat-square" alt="AI · LangChain" />
   <img src="https://img.shields.io/badge/Agent-LangGraph-7C3AED?style=flat-square" alt="Agent · LangGraph" />
-  <img src="https://img.shields.io/badge/RAG-Qdrant-E63946?style=flat-square" alt="向量检索 · Qdrant" />
+  <img src="https://img.shields.io/badge/RAG-Qdrant%20%7C%20SurrealDB-E63946?style=flat-square" alt="向量检索 · Qdrant / SurrealDB" />
 </p>
 
 <p align="center">
@@ -47,25 +47,12 @@
 
 ## 最新更新
 
-### 2026-12-05 · v0.9.0
+### 2026-12-08（开发中，未发布）
 
 #### 新增
 
-- 自动导演问题处理策略新增「快速成稿（省用量）」预设：跳过重复写前复核，仅在出现高危硬伤、核心剧情缺口或质量分低于阈值时触发自动修文。
-- 桌面版可在「模型与厂商」单独配置 HTTP、HTTPS 或 SOCKS5 代理，本机与局域网内的 Ollama 等服务自动直连。
-- 新增英文原生起步创作资产库（英文题材基底、推进模式、写法模板与反 AI 规则），按创作语言分流展示并校准英文默认篇幅口径。
-- Demo 体验空间预置中英文各 1 本完整示例作品，新增常用服务商一键预设与即时「测试连接」按钮，访客无需 API Key 即可直接阅读、查看设定与导出。
-
-#### 优化
-
-- 长篇自动创作流水线全面降本提效，默认链路下单章生产 Token 消耗大幅下降约一半：前置书/卷级稳定设定提升前缀缓存命中、合并章末时间线提取、复用既有章节规划与连续性核对、校准中文上下文预算、提升验收与资产提取容错，并将标点习惯与普通润色建议改为非阻断提醒，避免误触发整轮修文或后续章节重规划。
-- 重构导演工作台章节阅读区与资料区（故事规划、世界设定、伏笔与背包、角色总览与档案详情），统一全局低边框层次与轻量微交互动效。
-- 重制世界地图（羊皮纸等高线战略舆图、势力领地色晕、双图互跳与「AI 补齐地图方位与路线」）与角色关系图谱（防重叠短标签、邻域联动高亮、快搜定位与动态关系时间线）。
-
-#### 修复
-
-- 修复旧作品切换至新版导演后发起「下一步创作」误报“已有进行中的创作”卡住的问题，并在确有活跃任务时直接提供查看与取消入口。
-- 修复顶栏语言切换对齐、模型下拉遮挡与小屏资产库目录截断问题。
+- 知识库向量库支持在 Qdrant 与 SurrealDB 之间选择，可填写连接、命名空间、数据库和账号，并在保存前检查连接。
+- Embedding 模型可直接填写自定义名称，不再受服务商模型列表限制；列表仍可作为模型补全建议。
 
 [查看完整更新历史](docs/releases/release-notes.md) · [角色功能开发计划](docs/plans/character-system-upgrade-plan.md) · [查看已发布的桌面安装包](https://github.com/ExplosiveCoderflome/AI-Novel-Writing-Assistant/releases/latest)
 

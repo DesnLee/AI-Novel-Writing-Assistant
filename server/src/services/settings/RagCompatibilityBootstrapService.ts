@@ -39,6 +39,13 @@ import {
   WORKER_MAX_ATTEMPTS_KEY,
   WORKER_RETRY_BASE_MS_KEY,
   HTTP_TIMEOUT_MS_KEY,
+  SURREALDB_DATABASE_KEY,
+  SURREALDB_NAMESPACE_KEY,
+  SURREALDB_PASSWORD_KEY,
+  SURREALDB_TIMEOUT_MS_KEY,
+  SURREALDB_URL_KEY,
+  SURREALDB_USERNAME_KEY,
+  VECTOR_STORE_PROVIDER_KEY,
 } from "./ragSettingKeys";
 
 interface RagCompatibilityBootstrapReport {
@@ -140,6 +147,10 @@ function buildRagSettingImportCandidates(): RagSettingImportCandidate[] {
       value: process.env.RAG_ENABLED,
     },
     {
+      key: VECTOR_STORE_PROVIDER_KEY,
+      value: process.env.RAG_VECTOR_STORE_PROVIDER,
+    },
+    {
       key: QDRANT_URL_KEY,
       value: process.env.QDRANT_URL,
     },
@@ -155,6 +166,12 @@ function buildRagSettingImportCandidates(): RagSettingImportCandidate[] {
       key: QDRANT_UPSERT_MAX_BYTES_KEY,
       value: process.env.QDRANT_UPSERT_MAX_BYTES,
     },
+    { key: SURREALDB_URL_KEY, value: process.env.SURREALDB_URL },
+    { key: SURREALDB_NAMESPACE_KEY, value: process.env.SURREALDB_NAMESPACE },
+    { key: SURREALDB_DATABASE_KEY, value: process.env.SURREALDB_DATABASE },
+    { key: SURREALDB_USERNAME_KEY, value: process.env.SURREALDB_USERNAME },
+    { key: SURREALDB_PASSWORD_KEY, value: normalizeOptionalText(process.env.SURREALDB_PASSWORD) },
+    { key: SURREALDB_TIMEOUT_MS_KEY, value: process.env.SURREALDB_TIMEOUT_MS },
     {
       key: CHUNK_SIZE_KEY,
       value: process.env.RAG_CHUNK_SIZE,

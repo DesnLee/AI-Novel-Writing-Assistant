@@ -97,7 +97,7 @@ router.delete("/jobs/:jobId", validate({ params: jobParamsSchema }), async (req,
 
 router.get("/health", async (_req, res, next) => {
   try {
-    const [embedding, qdrant] = await Promise.all([
+    const [embedding, vectorStore] = await Promise.all([
       ragServices.embeddingService.healthCheck(),
       ragServices.vectorStoreService.healthCheck(),
     ]);
@@ -108,11 +108,20 @@ router.get("/health", async (_req, res, next) => {
         batchSize: ragConfig.embeddingBatchSize,
         maxRetries: ragConfig.embeddingMaxRetries,
       },
-      qdrant: {
-        ...qdrant,
-        timeoutMs: ragConfig.qdrantTimeoutMs,
+      vectorStore: {
+        ...vectorStore,
+        provider: ragConfig.vectorStoreProvider,
+        timeoutMs: ragConfig.vectorStoreProvider === "surrealdb"
+          ? ragConfig.surrealdbTimeoutMs
+          : ragConfig.qdrantTimeoutMs,
       },
-      ok: embedding.ok && qdrant.ok,
+      qdrant: {
+        ...vectorStore,
+        timeoutMs: ragConfig.vectorStoreProvider === "surrealdb"
+          ? ragConfig.surrealdbTimeoutMs
+          : ragConfig.qdrantTimeoutMs,
+      },
+      ok: embedding.ok && vectorStore.ok,
     };
     res.status(data.ok ? 200 : 503).json({
       success: data.ok,

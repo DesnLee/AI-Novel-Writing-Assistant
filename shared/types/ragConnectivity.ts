@@ -15,6 +15,16 @@ export interface QdrantConnectionTestInput {
   qdrantTimeoutMs: number;
 }
 
+export interface SurrealDbConnectionTestInput {
+  surrealdbUrl: string;
+  surrealdbNamespace: string;
+  surrealdbDatabase: string;
+  surrealdbUsername: string;
+  surrealdbPassword?: string;
+  clearSurrealdbPassword?: boolean;
+  surrealdbTimeoutMs: number;
+}
+
 export interface RagConnectionTestResult {
   ok: boolean;
   durationMs: number;

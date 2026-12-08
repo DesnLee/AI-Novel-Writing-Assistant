@@ -13,6 +13,7 @@ import type {
   EmbeddingConnectionTestInput,
   QdrantConnectionTestInput,
   RagConnectionTestResult,
+  SurrealDbConnectionTestInput,
 } from "@ai-novel/shared/types/ragConnectivity";
 import { apiClient } from "./client";
 
@@ -67,6 +68,11 @@ export interface RagHealthStatus {
     detail?: string;
   };
   qdrant: {
+    ok: boolean;
+    detail?: string;
+  };
+  vectorStore?: {
+    provider: "qdrant" | "surrealdb";
     ok: boolean;
     detail?: string;
   };
@@ -298,6 +304,14 @@ export async function testEmbeddingConnection(input: EmbeddingConnectionTestInpu
 export async function testQdrantConnection(input: QdrantConnectionTestInput, signal?: AbortSignal) {
   const { data } = await apiClient.post<ApiResponse<RagConnectionTestResult>>(
     "/rag/connection-tests/qdrant", input,
+    { signal, timeout: 35_000, errorPresentation: "inline" },
+  );
+  return data;
+}
+
+export async function testSurrealDbConnection(input: SurrealDbConnectionTestInput, signal?: AbortSignal) {
+  const { data } = await apiClient.post<ApiResponse<RagConnectionTestResult>>(
+    "/rag/connection-tests/surrealdb", input,
     { signal, timeout: 35_000, errorPresentation: "inline" },
   );
   return data;

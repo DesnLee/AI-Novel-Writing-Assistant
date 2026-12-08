@@ -17,6 +17,7 @@ function service(overrides = {}) {
   return new RagConnectionTestService({
     getProvider: async () => null,
     getQdrantConnection: async () => ({}),
+    getSurrealDbConnection: async () => ({}),
     fetch: async () => json({ data: [{ embedding: [0.1, -0.2, 0] }] }),
     ...overrides,
   });
@@ -218,6 +219,55 @@ test("clearing Qdrant key overrides all saved, environment and draft keys on bot
     }).testQdrant({...qdrantInput, qdrantUrl: url, qdrantApiKey: "draft-secret", clearQdrantApiKey: true});
     assert.equal(result.ok, true);
   }
+});
+
+test("SurrealDB probe reuses credentials only for the configured origin", async () => {
+  const requests = [];
+  const input = {
+    surrealdbUrl: "http://new.local",
+    surrealdbNamespace: "ai_novel",
+    surrealdbDatabase: "knowledge",
+    surrealdbUsername: "",
+    surrealdbPassword: "",
+    surrealdbTimeoutMs: 5000,
+  };
+  const probe = service({
+    getSurrealDbConnection: async () => ({
+      url: "http://saved.local",
+      username: "root",
+      password: "saved-secret",
+    }),
+    fetch: async (url, init) => {
+      requests.push({ url, headers: init.headers });
+      return json([{ status: "OK", result: 1 }]);
+    },
+  });
+  assert.equal((await probe.testSurrealDb(input)).ok, true);
+  assert.equal(requests[0].headers.Authorization, undefined);
+  assert.equal(requests[0].headers["surreal-ns"], "ai_novel");
+  assert.equal(requests[0].headers["surreal-db"], "knowledge");
+});
+
+test("SurrealDB probe uses draft credentials and reports query-level failures", async () => {
+  const probe = service({
+    getSurrealDbConnection: async () => { assert.fail("draft credentials must not read saved values"); },
+    fetch: async (_url, init) => {
+      assert.match(init.headers.Authorization, /^Basic /);
+      assert.equal(init.body, "RETURN 1;");
+      return json([{ status: "ERR", detail: "permission denied" }]);
+    },
+  });
+  const result = await probe.testSurrealDb({
+    surrealdbUrl: "http://surreal.local",
+    surrealdbNamespace: "ai_novel",
+    surrealdbDatabase: "knowledge",
+    surrealdbUsername: "root",
+    surrealdbPassword: "draft-secret",
+    surrealdbTimeoutMs: 5000,
+  });
+  assert.equal(result.ok, false);
+  assert.match(result.message, /permission denied/);
+  assert.doesNotMatch(JSON.stringify(result), /draft-secret/);
 });
 
 test("embedding rejects empty, malformed and nonnumeric vectors", async () => {

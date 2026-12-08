@@ -6,6 +6,7 @@ import {
 } from "@ai-novel/shared/types/llm";
 
 export type EmbeddingProvider = LLMProvider;
+export type RagVectorStoreProvider = "qdrant" | "surrealdb";
 
 const DEFAULT_EMBEDDING_PROVIDER: EmbeddingProvider = "openai";
 
@@ -115,6 +116,13 @@ export const ragConfig = {
   qdrantUpsertMaxBytes: asInt(process.env.QDRANT_UPSERT_MAX_BYTES, 24 * 1024 * 1024, 1024 * 1024, 64 * 1024 * 1024),
   // 不允许 env 读取：通过知识库设置面板管理（RagRuntimeSettings.qdrantUpsertConcurrency）
   qdrantUpsertConcurrency: 3,
+  vectorStoreProvider: (process.env.RAG_VECTOR_STORE_PROVIDER === "surrealdb" ? "surrealdb" : "qdrant") as RagVectorStoreProvider,
+  surrealdbUrl: normalizeOptionalUrl(process.env.SURREALDB_URL) || "http://127.0.0.1:8000",
+  surrealdbNamespace: normalizeOptionalText(process.env.SURREALDB_NAMESPACE) ?? "ai_novel",
+  surrealdbDatabase: normalizeOptionalText(process.env.SURREALDB_DATABASE) ?? "knowledge",
+  surrealdbUsername: normalizeOptionalText(process.env.SURREALDB_USERNAME) ?? "",
+  surrealdbPassword: process.env.SURREALDB_PASSWORD ?? "",
+  surrealdbTimeoutMs: asInt(process.env.SURREALDB_TIMEOUT_MS ?? process.env.RAG_HTTP_TIMEOUT_MS, 30000, 1000, 300000),
   chunkSize: asInt(process.env.RAG_CHUNK_SIZE, 800, 200, 4000),
   chunkOverlap: asInt(process.env.RAG_CHUNK_OVERLAP, 120, 0, 1000),
   vectorCandidates: asInt(process.env.RAG_VECTOR_CANDIDATES, 40, 1, 200),

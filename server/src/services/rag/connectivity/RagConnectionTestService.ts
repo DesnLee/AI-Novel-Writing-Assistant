@@ -3,6 +3,7 @@ import type {
   EmbeddingConnectionTestInput,
   QdrantConnectionTestInput,
   RagConnectionTestResult,
+  SurrealDbConnectionTestInput,
 } from "@ai-novel/shared/types/ragConnectivity";
 import { getProviderEnvApiKey, providerRequiresApiKey, resolveProviderBaseUrl } from "../../../llm/providers";
 
@@ -15,6 +16,11 @@ interface ProviderConnection {
 export interface RagConnectionTestDependencies {
   getProvider: (provider: string) => Promise<ProviderConnection | null>;
   getQdrantConnection: () => Promise<{ url?: string; apiKey?: string }>;
+  getSurrealDbConnection: () => Promise<{
+    url?: string;
+    username?: string;
+    password?: string;
+  }>;
   fetch: typeof fetch;
   fetchEmbedding?: typeof fetch;
 }
@@ -32,6 +38,19 @@ const defaults: RagConnectionTestDependencies = {
     });
     const values = new Map(settings.map((setting) => [setting.key, setting.value.trim()]));
     return { url: values.get("rag.qdrantUrl"), apiKey: values.get("rag.qdrantApiKey") };
+  },
+  async getSurrealDbConnection() {
+    const { prisma } = await import("../../../db/prisma.js");
+    const settings = await prisma.appSetting.findMany({
+      where: { key: { in: ["rag.surrealdbUrl", "rag.surrealdbUsername", "rag.surrealdbPassword"] } },
+      select: { key: true, value: true },
+    });
+    const values = new Map(settings.map((setting) => [setting.key, setting.value.trim()]));
+    return {
+      url: values.get("rag.surrealdbUrl"),
+      username: values.get("rag.surrealdbUsername"),
+      password: values.get("rag.surrealdbPassword"),
+    };
   },
   fetch: (...args) => fetch(...args),
   fetchEmbedding: modelFetch,
@@ -143,6 +162,48 @@ export class RagConnectionTestService {
         }
       }
       return { ok: true, ...probeMessage("qdrantReady", "向量数据库连接成功，可读取集合列表；未测试写入权限。") };
+    });
+  }
+
+  testSurrealDb(input: SurrealDbConnectionTestInput): Promise<RagConnectionTestResult> {
+    return this.run(input.surrealdbTimeoutMs, async (signal) => {
+      const base = endpoint(input.surrealdbUrl);
+      let username = input.surrealdbUsername.trim();
+      let password = input.clearSurrealdbPassword ? undefined : input.surrealdbPassword?.trim();
+      if (!input.clearSurrealdbPassword && (!username || !password)) {
+        const saved = await this.deps.getSurrealDbConnection();
+        const configuredBase = saved.url?.trim() || process.env.SURREALDB_URL?.trim() || "http://127.0.0.1:8000";
+        if (sameOrigin(base, configuredBase)) {
+          username ||= saved.username?.trim() || process.env.SURREALDB_USERNAME?.trim() || "";
+          password ||= saved.password?.trim() || process.env.SURREALDB_PASSWORD?.trim();
+        }
+      }
+      const headers: Record<string, string> = {
+        Accept: "application/json",
+        "Content-Type": "text/plain",
+        "surreal-ns": input.surrealdbNamespace,
+        "surreal-db": input.surrealdbDatabase,
+      };
+      if (username || password) {
+        headers.Authorization = `Basic ${Buffer.from(`${username}:${password ?? ""}`).toString("base64")}`;
+      }
+      const response = await this.deps.fetch(`${base}/sql`, {
+        method: "POST",
+        body: "RETURN 1;",
+        headers,
+        signal,
+        redirect: "error",
+      });
+      if (!response.ok) {
+        await response.body?.cancel();
+        return { ok: false, httpStatus: response.status, ...httpFailure(response.status) };
+      }
+      const payload = await response.json() as Array<{ status?: string; detail?: string; result?: unknown }>;
+      const failed = payload.find((item) => item.status?.toUpperCase() !== "OK");
+      if (!Array.isArray(payload) || failed) {
+        return { ok: false, ...probeMessage("invalidSurrealDb", failed?.detail ?? "SurrealDB 未返回有效查询结果，请检查命名空间、数据库和账号权限。") };
+      }
+      return { ok: true, ...probeMessage("surrealDbReady", "SurrealDB 连接成功，可访问指定命名空间和数据库。") };
     });
   }
 }

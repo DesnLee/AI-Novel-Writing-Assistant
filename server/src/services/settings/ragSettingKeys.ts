@@ -11,11 +11,18 @@ export const RAG_EMBEDDING_RETRY_BASE_MS_KEY = "rag.embeddingRetryBaseMs";
 export const RAG_EMBEDDING_CONCURRENCY_KEY = "rag.embeddingConcurrency";
 
 export const RAG_ENABLED_KEY = "rag.enabled";
+export const VECTOR_STORE_PROVIDER_KEY = "rag.vectorStoreProvider";
 export const QDRANT_URL_KEY = "rag.qdrantUrl";
 export const QDRANT_API_KEY_KEY = "rag.qdrantApiKey";
 export const QDRANT_TIMEOUT_MS_KEY = "rag.qdrantTimeoutMs";
 export const QDRANT_UPSERT_MAX_BYTES_KEY = "rag.qdrantUpsertMaxBytes";
 export const QDRANT_UPSERT_CONCURRENCY_KEY = "rag.qdrantUpsertConcurrency";
+export const SURREALDB_URL_KEY = "rag.surrealdbUrl";
+export const SURREALDB_NAMESPACE_KEY = "rag.surrealdbNamespace";
+export const SURREALDB_DATABASE_KEY = "rag.surrealdbDatabase";
+export const SURREALDB_USERNAME_KEY = "rag.surrealdbUsername";
+export const SURREALDB_PASSWORD_KEY = "rag.surrealdbPassword";
+export const SURREALDB_TIMEOUT_MS_KEY = "rag.surrealdbTimeoutMs";
 export const CHUNK_SIZE_KEY = "rag.chunkSize";
 export const CHUNK_OVERLAP_KEY = "rag.chunkOverlap";
 export const VECTOR_CANDIDATES_KEY = "rag.vectorCandidates";
@@ -44,11 +51,18 @@ export const RAG_EMBEDDING_SETTING_KEYS = [
 
 export const RAG_RUNTIME_SETTING_KEYS = [
   RAG_ENABLED_KEY,
+  VECTOR_STORE_PROVIDER_KEY,
   QDRANT_URL_KEY,
   QDRANT_API_KEY_KEY,
   QDRANT_TIMEOUT_MS_KEY,
   QDRANT_UPSERT_MAX_BYTES_KEY,
   QDRANT_UPSERT_CONCURRENCY_KEY,
+  SURREALDB_URL_KEY,
+  SURREALDB_NAMESPACE_KEY,
+  SURREALDB_DATABASE_KEY,
+  SURREALDB_USERNAME_KEY,
+  SURREALDB_PASSWORD_KEY,
+  SURREALDB_TIMEOUT_MS_KEY,
   CHUNK_SIZE_KEY,
   CHUNK_OVERLAP_KEY,
   VECTOR_CANDIDATES_KEY,

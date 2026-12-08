@@ -3,8 +3,9 @@ import { ragConfig } from "../../config/rag";
 import type { RagOwnerType } from "./types";
 import type { RagChunkFacets } from "./chunkFacets";
 import { runWithConcurrency } from "./utils";
+import { SurrealDbVectorStore } from "./vectorStores/SurrealDbVectorStore";
 
-interface QdrantPayload {
+export interface QdrantPayload {
   tenantId: string;
   ownerType: RagOwnerType;
   ownerId: string;
@@ -29,7 +30,7 @@ interface QdrantPayload {
   characterRole?: string[];
 }
 
-interface QdrantPoint {
+export interface QdrantPoint {
   id: string;
   vector: number[];
   payload: QdrantPayload;
@@ -41,7 +42,7 @@ export interface VectorSearchResult {
   payload: QdrantPayload;
 }
 
-interface VectorSearchFilter {
+export interface VectorSearchFilter {
   tenantId: string;
   novelId?: string;
   worldId?: string;
@@ -68,6 +69,7 @@ function estimateJsonBytes(value: unknown): number {
 import {protectRagRead, ragReadOnlyExecution, RagIndexUnavailableError} from "./execution";
 
 export class VectorStoreService {
+  private readonly surrealdb = new SurrealDbVectorStore();
   private ensuredDimension = 0;
   private readonly upsertWrapperBytes = estimateJsonBytes({ points: [] });
   private static readonly timeoutPattern = /Qdrant 请求超时/;
@@ -238,6 +240,7 @@ export class VectorStoreService {
   }
 
   async ensureCollection(dimension: number): Promise<void> {
+    if (ragConfig.vectorStoreProvider === "surrealdb") return this.surrealdb.ensureCollection(dimension);
     if (ragReadOnlyExecution()) return this.assertReadOnlyCollection(dimension);
     if (dimension <= 0) {
       throw new Error("向量维度无效。");
@@ -294,6 +297,7 @@ export class VectorStoreService {
 
   /** Generation validates an existing index; explicit indexing remains responsible for creating it. */
   async assertReadOnlyCollection(dimension?: number): Promise<void> {
+    if (ragConfig.vectorStoreProvider === "surrealdb") return this.surrealdb.assertReadOnlyCollection(dimension);
     return protectRagRead(async () => {
       try {
       const response = await this.fetchWithTimeout(toCollectionUrl(""), {headers: buildHeaders()});
@@ -310,6 +314,7 @@ export class VectorStoreService {
   }
 
   async upsertPoints(points: QdrantPoint[]): Promise<void> {
+    if (ragConfig.vectorStoreProvider === "surrealdb") return this.surrealdb.upsertPoints(points);
     if (points.length === 0) {
       return;
     }
@@ -336,6 +341,7 @@ export class VectorStoreService {
   }
 
   async deletePoints(pointIds: string[]): Promise<void> {
+    if (ragConfig.vectorStoreProvider === "surrealdb") return this.surrealdb.deletePoints(pointIds);
     if (pointIds.length === 0) {
       return;
     }
@@ -353,6 +359,7 @@ export class VectorStoreService {
   }
 
   async search(vector: number[], limit: number, filter: VectorSearchFilter): Promise<VectorSearchResult[]> {
+    if (ragConfig.vectorStoreProvider === "surrealdb") return this.surrealdb.search(vector, limit, filter);
     if (vector.length === 0 || limit <= 0) {
       return [];
     }
@@ -420,6 +427,7 @@ export class VectorStoreService {
   }
 
   async healthCheck(): Promise<{ ok: boolean; detail?: string }> {
+    if (ragConfig.vectorStoreProvider === "surrealdb") return this.surrealdb.healthCheck();
     try {
       const response = await this.fetchWithTimeout(`${ragConfig.qdrantUrl}/healthz`, {
         headers: buildHeaders(),

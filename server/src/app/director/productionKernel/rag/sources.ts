@@ -22,7 +22,11 @@ export async function readKernelRagConfiguration(): Promise<KernelRagConfigurati
   }
   return {version: 1, enabled: ragConfig.enabled, targets, windows,
     retrievalIdentity: hash({version: "native-retrieval@1", enabled: ragConfig.enabled, tenant: ragConfig.defaultTenantId,
-      qdrant: hash(ragConfig.qdrantUrl), collection: ragConfig.qdrantCollection, embeddingVersion: ragConfig.embeddingVersion,
+      vectorStoreProvider: ragConfig.vectorStoreProvider,
+      vectorStore: hash(ragConfig.vectorStoreProvider === "surrealdb"
+        ? [ragConfig.surrealdbUrl, ragConfig.surrealdbNamespace, ragConfig.surrealdbDatabase]
+        : ragConfig.qdrantUrl),
+      collection: ragConfig.qdrantCollection, embeddingVersion: ragConfig.embeddingVersion,
       vectorCandidates: ragConfig.vectorCandidates, keywordCandidates: ragConfig.keywordCandidates, finalTopK: ragConfig.finalTopK,
       rerankerEnabled: ragConfig.rerankerEnabled, rerankerCandidateLimit: ragConfig.rerankerCandidateLimit})};
 }

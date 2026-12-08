@@ -4,9 +4,8 @@ import { useMemo } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { ChevronDown, Database, Search } from "lucide-react";
 import type { EmbeddingProvider, RagEmbeddingModelStatus, RagProviderStatus } from "@/api/settings";
-import { testEmbeddingConnection, testQdrantConnection } from "@/api/knowledge";
+import { testEmbeddingConnection, testQdrantConnection, testSurrealDbConnection } from "@/api/knowledge";
 import ConnectionTestControl from "./ConnectionTestControl";
-import SearchableSelect from "@/components/common/SearchableSelect";
 import SelectField from "@/components/common/SelectField";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -28,6 +27,7 @@ export interface KnowledgeEmbeddingSettingsFormState {
   embeddingRetryBaseMs: number;
   embeddingConcurrency: number;
   enabled: boolean;
+  vectorStoreProvider: "qdrant" | "surrealdb";
   qdrantUrl: string;
   qdrantApiKey: string;
   qdrantApiKeyConfigured: boolean;
@@ -35,6 +35,14 @@ export interface KnowledgeEmbeddingSettingsFormState {
   qdrantTimeoutMs: number;
   qdrantUpsertMaxBytes: number;
   qdrantUpsertConcurrency: number;
+  surrealdbUrl: string;
+  surrealdbNamespace: string;
+  surrealdbDatabase: string;
+  surrealdbUsername: string;
+  surrealdbPassword: string;
+  surrealdbPasswordConfigured: boolean;
+  clearSurrealdbPassword: boolean;
+  surrealdbTimeoutMs: number;
   chunkSize: number;
   chunkOverlap: number;
   vectorCandidates: number;
@@ -110,6 +118,16 @@ export default function KnowledgeEmbeddingSettingsCard({
     clearQdrantApiKey: form.clearQdrantApiKey,
     qdrantTimeoutMs: form.qdrantTimeoutMs,
   }), [form.qdrantUrl, form.qdrantApiKey, form.clearQdrantApiKey, form.qdrantTimeoutMs]);
+  const surrealdbTestInput = useMemo(() => ({
+    surrealdbUrl: form.surrealdbUrl,
+    surrealdbNamespace: form.surrealdbNamespace,
+    surrealdbDatabase: form.surrealdbDatabase,
+    surrealdbUsername: form.surrealdbUsername,
+    surrealdbPassword: form.surrealdbPassword,
+    clearSurrealdbPassword: form.clearSurrealdbPassword,
+    surrealdbTimeoutMs: form.surrealdbTimeoutMs,
+  }), [form.surrealdbUrl, form.surrealdbNamespace, form.surrealdbDatabase,
+    form.surrealdbUsername, form.surrealdbPassword, form.clearSurrealdbPassword, form.surrealdbTimeoutMs]);
   const currentProvider = providers.find((item) => item.provider === form.embeddingProvider);
   const collectionNameToDisplay = form.collectionMode === "auto"
     ? suggestedCollectionName
@@ -179,24 +197,18 @@ export default function KnowledgeEmbeddingSettingsCard({
 
             <div className="space-y-2">
               <div className="text-sm font-medium">{uiI18n.t("embeddingModel", {ns: "knowledge"})}</div>
-              {modelQuery.isLoading ? (
-                <div className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">{uiI18n.t("loadingEmbeddingModels", {ns: "knowledge"})}</div>
-              ) : modelOptions.length > 0 ? (
-                <SearchableSelect
-                  value={form.embeddingModel}
-                  onValueChange={(value) => setForm((prev) => ({ ...prev, embeddingModel: value }))}
-                  options={modelOptions.map((model) => ({ value: model }))}
-                  placeholder={uiI18n.t("selectEmbeddingModel", {ns: "knowledge"})}
-                  searchPlaceholder={uiI18n.t("completion.searchModels", { ns: "knowledge" })}
-                  emptyText={uiI18n.t("noMatchingEmbeddingModels", {ns: "knowledge"})}
-                />
-              ) : null}
               <Input
-                className={modelQuery.isLoading || modelOptions.length > 0 ? "hidden" : undefined}
+                list="knowledge-embedding-models"
                 value={form.embeddingModel}
                 onChange={(event) => setForm((prev) => ({ ...prev, embeddingModel: event.target.value }))}
                 placeholder={uiI18n.t("embeddingModelExample", {ns: "knowledge"})}
               />
+              <datalist id="knowledge-embedding-models">
+                {modelOptions.map((model) => <option key={model} value={model} />)}
+              </datalist>
+              {modelQuery.isLoading ? (
+                <div className="text-xs text-muted-foreground">{uiI18n.t("loadingEmbeddingModels", {ns: "knowledge"})}</div>
+              ) : null}
               {modelQuery.data ? (
                 <div className="text-xs text-muted-foreground">
                   {modelQuery.data.source === "remote"
@@ -243,61 +255,154 @@ export default function KnowledgeEmbeddingSettingsCard({
             </div>
             <div>
               <div className="font-medium">{uiI18n.t("connectDocumentLibrary", {ns: "knowledge"})}</div>
-              <div className="mt-1 text-xs leading-5 text-muted-foreground">{uiI18n.t("qdrantSupportHint", {ns: "knowledge"})}</div>
+              <div className="mt-1 text-xs leading-5 text-muted-foreground">{uiI18n.t("vectorStoreSupportHint", {ns: "knowledge"})}</div>
             </div>
           </div>
 
-          <div className="space-y-2">
-            <div className="text-sm font-medium">{uiI18n.t("vectorStoreUrl", {ns: "knowledge"})}</div>
-            <Input
-              value={form.qdrantUrl}
-              onChange={(event) => setForm((prev) => ({ ...prev, qdrantUrl: event.target.value }))}
-              placeholder="http://127.0.0.1:6333"
-            />
-            <div className="text-xs text-muted-foreground">{uiI18n.t("vectorStoreUrlHint", {ns: "knowledge"})}</div>
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <div className="text-sm font-medium">{uiI18n.t("vectorStoreApiKey", {ns: "knowledge"})}</div>
-                <Badge variant="secondary" className={`border-0 font-normal ${form.qdrantApiKeyConfigured ? "bg-success/10 text-success" : "bg-muted/60"}`}>
-                  {form.qdrantApiKeyConfigured ? uiI18n.t("completion.keyConfigured", { ns: "knowledge" }) : uiI18n.t("notSet", {ns: "knowledge"})}
-                </Badge>
-              </div>
-              <Input
-                type="password"
-                value={form.qdrantApiKey}
-                onChange={(event) =>
-                  setForm((prev) => ({
-                    ...prev,
-                    qdrantApiKey: event.target.value,
-                    clearQdrantApiKey: false,
-                  }))}
-                placeholder={form.qdrantApiKeyConfigured ? uiI18n.t("keepSavedVectorKeyHint", {ns: "knowledge"}) : uiI18n.t("enterVectorStoreApiKey", {ns: "knowledge"})}
-              />
-            </div>
-
-            <label className="flex items-center gap-2 rounded-2xl bg-muted/25 px-4 py-3 text-sm">
-              <input
-                type="checkbox"
-                checked={form.clearQdrantApiKey}
-                onChange={(event) =>
-                  setForm((prev) => ({
-                    ...prev,
-                    clearQdrantApiKey: event.target.checked,
-                    qdrantApiKey: event.target.checked ? "" : prev.qdrantApiKey,
-                  }))}
-              />
-              {uiI18n.t("clearSavedVectorApiKey", {ns: "knowledge"})}</label>
-          </div>
-          <ConnectionTestControl
-            input={qdrantTestInput}
-            label={uiI18n.t("completion.qdrantTest", { ns: "knowledge" })}
-            hint={uiI18n.t("completion.qdrantHint", { ns: "knowledge" })}
-            disabled={isSaving || !form.qdrantUrl.trim()}
-            runTest={testQdrantConnection}
+          <SelectField
+            label={uiI18n.t("vectorStoreType", {ns: "knowledge"})}
+            value={form.vectorStoreProvider}
+            onValueChange={(value) =>
+              setForm((prev) => ({ ...prev, vectorStoreProvider: value as "qdrant" | "surrealdb" }))}
+            options={[
+              { value: "qdrant", label: "Qdrant" },
+              { value: "surrealdb", label: "SurrealDB" },
+            ]}
           />
+
+          {form.vectorStoreProvider === "qdrant" ? (
+            <>
+              <div className="space-y-2">
+                <div className="text-sm font-medium">{uiI18n.t("vectorStoreUrl", {ns: "knowledge"})}</div>
+                <Input
+                  value={form.qdrantUrl}
+                  onChange={(event) => setForm((prev) => ({ ...prev, qdrantUrl: event.target.value }))}
+                  placeholder="http://127.0.0.1:6333"
+                />
+                <div className="text-xs text-muted-foreground">{uiI18n.t("vectorStoreUrlHint", {ns: "knowledge"})}</div>
+              </div>
+
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-sm font-medium">{uiI18n.t("vectorStoreApiKey", {ns: "knowledge"})}</div>
+                    <Badge variant="secondary" className={`border-0 font-normal ${form.qdrantApiKeyConfigured ? "bg-success/10 text-success" : "bg-muted/60"}`}>
+                      {form.qdrantApiKeyConfigured ? uiI18n.t("completion.keyConfigured", { ns: "knowledge" }) : uiI18n.t("notSet", {ns: "knowledge"})}
+                    </Badge>
+                  </div>
+                  <Input
+                    type="password"
+                    value={form.qdrantApiKey}
+                    onChange={(event) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        qdrantApiKey: event.target.value,
+                        clearQdrantApiKey: false,
+                      }))}
+                    placeholder={form.qdrantApiKeyConfigured ? uiI18n.t("keepSavedVectorKeyHint", {ns: "knowledge"}) : uiI18n.t("enterVectorStoreApiKey", {ns: "knowledge"})}
+                  />
+                </div>
+
+                <label className="flex items-center gap-2 rounded-2xl bg-muted/25 px-4 py-3 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={form.clearQdrantApiKey}
+                    onChange={(event) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        clearQdrantApiKey: event.target.checked,
+                        qdrantApiKey: event.target.checked ? "" : prev.qdrantApiKey,
+                      }))}
+                  />
+                  {uiI18n.t("clearSavedVectorApiKey", {ns: "knowledge"})}</label>
+              </div>
+              <ConnectionTestControl
+                input={qdrantTestInput}
+                label={uiI18n.t("completion.vectorStoreTest", { ns: "knowledge" })}
+                hint={uiI18n.t("completion.qdrantHint", { ns: "knowledge" })}
+                disabled={isSaving || !form.qdrantUrl.trim()}
+                runTest={testQdrantConnection}
+              />
+            </>
+          ) : (
+            <>
+              <div className="space-y-2">
+                <div className="text-sm font-medium">{uiI18n.t("surrealDbServiceUrl", {ns: "knowledge"})}</div>
+                <Input
+                  value={form.surrealdbUrl}
+                  onChange={(event) => setForm((prev) => ({ ...prev, surrealdbUrl: event.target.value }))}
+                  placeholder="http://127.0.0.1:8000"
+                />
+              </div>
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="space-y-2">
+                  <div className="text-sm font-medium">{uiI18n.t("surrealDbNamespace", {ns: "knowledge"})}</div>
+                  <Input
+                    value={form.surrealdbNamespace}
+                    onChange={(event) => setForm((prev) => ({ ...prev, surrealdbNamespace: event.target.value }))}
+                    placeholder="ai_novel"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <div className="text-sm font-medium">{uiI18n.t("surrealDbDatabase", {ns: "knowledge"})}</div>
+                  <Input
+                    value={form.surrealdbDatabase}
+                    onChange={(event) => setForm((prev) => ({ ...prev, surrealdbDatabase: event.target.value }))}
+                    placeholder="knowledge"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <div className="text-sm font-medium">{uiI18n.t("surrealDbUsername", {ns: "knowledge"})}</div>
+                  <Input
+                    value={form.surrealdbUsername}
+                    onChange={(event) => setForm((prev) => ({ ...prev, surrealdbUsername: event.target.value }))}
+                    placeholder="root"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-sm font-medium">{uiI18n.t("surrealDbPassword", {ns: "knowledge"})}</div>
+                    <Badge variant="secondary" className={`border-0 font-normal ${form.surrealdbPasswordConfigured ? "bg-success/10 text-success" : "bg-muted/60"}`}>
+                      {form.surrealdbPasswordConfigured ? uiI18n.t("completion.keyConfigured", { ns: "knowledge" }) : uiI18n.t("notSet", {ns: "knowledge"})}
+                    </Badge>
+                  </div>
+                  <Input
+                    type="password"
+                    value={form.surrealdbPassword}
+                    onChange={(event) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        surrealdbPassword: event.target.value,
+                        clearSurrealdbPassword: false,
+                      }))}
+                    placeholder={form.surrealdbPasswordConfigured
+                      ? uiI18n.t("surrealDbKeepPasswordHint", {ns: "knowledge"})
+                      : uiI18n.t("surrealDbEnterPasswordHint", {ns: "knowledge"})}
+                  />
+                </div>
+              </div>
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={form.clearSurrealdbPassword}
+                  onChange={(event) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      clearSurrealdbPassword: event.target.checked,
+                      surrealdbPassword: event.target.checked ? "" : prev.surrealdbPassword,
+                    }))}
+                />
+                {uiI18n.t("clearSavedSurrealDbPassword", {ns: "knowledge"})}
+              </label>
+              <ConnectionTestControl
+                input={surrealdbTestInput}
+                label={uiI18n.t("completion.vectorStoreTest", { ns: "knowledge" })}
+                hint={uiI18n.t("completion.surrealDbHint", { ns: "knowledge" })}
+                disabled={isSaving || !form.surrealdbUrl.trim() || !form.surrealdbNamespace.trim() || !form.surrealdbDatabase.trim()}
+                runTest={testSurrealDbConnection}
+              />
+            </>
+          )}
         </section>
 
         <details className="group rounded-3xl bg-muted/20 p-5 sm:p-6">
@@ -412,16 +517,23 @@ export default function KnowledgeEmbeddingSettingsCard({
                     type="number"
                     min={1000}
                     max={300000}
-                    value={form.qdrantTimeoutMs}
+                    value={form.vectorStoreProvider === "qdrant"
+                      ? form.qdrantTimeoutMs
+                      : form.surrealdbTimeoutMs}
                     onChange={(event) =>
-                      setForm((prev) => ({
-                        ...prev,
-                        qdrantTimeoutMs: parseNumberInput(event.target.value, prev.qdrantTimeoutMs),
-                      }))}
+                      setForm((prev) => form.vectorStoreProvider === "qdrant"
+                        ? {
+                            ...prev,
+                            qdrantTimeoutMs: parseNumberInput(event.target.value, prev.qdrantTimeoutMs),
+                          }
+                        : {
+                            ...prev,
+                            surrealdbTimeoutMs: parseNumberInput(event.target.value, prev.surrealdbTimeoutMs),
+                          })}
                   />
                 </div>
 
-                <div className="space-y-2">
+                {form.vectorStoreProvider === "qdrant" ? <div className="space-y-2">
                   <div className="text-sm font-medium">{uiI18n.t("maxWriteBytesPerRequest", {ns: "knowledge"})}</div>
                   <Input
                     type="number"
@@ -434,9 +546,9 @@ export default function KnowledgeEmbeddingSettingsCard({
                         qdrantUpsertMaxBytes: parseNumberInput(event.target.value, prev.qdrantUpsertMaxBytes),
                       }))}
                   />
-                </div>
+                </div> : null}
 
-                <div className="space-y-2">
+                {form.vectorStoreProvider === "qdrant" ? <div className="space-y-2">
                   <div className="text-sm font-medium">{uiI18n.t("vectorWriteConcurrency", {ns: "knowledge"})}</div>
                   <Input
                     type="number"
@@ -450,7 +562,7 @@ export default function KnowledgeEmbeddingSettingsCard({
                       }))}
                   />
                   <div className="text-xs text-muted-foreground">{uiI18n.t("vectorWriteConcurrencyHint", {ns: "knowledge"})}</div>
-                </div>
+                </div> : null}
               </div>
             </section>
 
@@ -695,7 +807,11 @@ export default function KnowledgeEmbeddingSettingsCard({
               || modelQuery.isLoading
               || !form.embeddingModel.trim()
               || !collectionNameToDisplay.trim()
-              || !form.qdrantUrl.trim()
+              || (form.vectorStoreProvider === "qdrant"
+                ? !form.qdrantUrl.trim()
+                : !form.surrealdbUrl.trim()
+                  || !form.surrealdbNamespace.trim()
+                  || !form.surrealdbDatabase.trim())
             }
           >
             {isSaving ? uiI18n.t("savingEllipsis", {ns: "knowledge"}) : uiI18n.t("saveRetrievalSettings", {ns: "knowledge"})}

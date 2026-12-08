@@ -27,6 +27,15 @@ const qdrantSchema = z.object({
   clearQdrantApiKey: z.boolean().optional(),
   qdrantTimeoutMs: z.number().int().min(1000).max(300000),
 }).strict();
+const surrealDbSchema = z.object({
+  surrealdbUrl: endpointSchema,
+  surrealdbNamespace: z.string().trim().min(1).max(120),
+  surrealdbDatabase: z.string().trim().min(1).max(120),
+  surrealdbUsername: z.string().trim().max(240),
+  surrealdbPassword: keySchema,
+  clearSurrealdbPassword: z.boolean().optional(),
+  surrealdbTimeoutMs: z.number().int().min(1000).max(300000),
+}).strict();
 
 export function createRagConnectionTestRouter(service = new RagConnectionTestService()): Router {
   const router = Router();
@@ -40,6 +49,12 @@ export function createRagConnectionTestRouter(service = new RagConnectionTestSer
   router.post("/qdrant", validate({ body: qdrantSchema }), async (req, res, next) => {
     try {
       const data = await service.testQdrant(req.body as z.infer<typeof qdrantSchema>);
+      res.json({ success: true, data } satisfies ApiResponse<RagConnectionTestResult>);
+    } catch (error) { next(error); }
+  });
+  router.post("/surrealdb", validate({ body: surrealDbSchema }), async (req, res, next) => {
+    try {
+      const data = await service.testSurrealDb(req.body as z.infer<typeof surrealDbSchema>);
       res.json({ success: true, data } satisfies ApiResponse<RagConnectionTestResult>);
     } catch (error) { next(error); }
   });

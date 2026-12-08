@@ -822,7 +822,7 @@ export class RagIndexService {
     await this.updateJobProgress(jobId, {
       stage: "upserting_vectors",
       label: "写入向量库",
-      detail: `正在向 Qdrant 写入 ${candidates.length} 个分块（${ragConfig.qdrantUpsertConcurrency} 并发）。`,
+      detail: `正在向 ${ragConfig.vectorStoreProvider === "surrealdb" ? "SurrealDB" : "Qdrant"} 写入 ${candidates.length} 个分块。`,
       current: candidates.length,
       total: candidates.length,
       documents: docs.length,
@@ -831,7 +831,7 @@ export class RagIndexService {
     });
     await this.assertJobNotCancelled(jobId);
 
-    // Phase 3.1: 先写新分块到 Qdrant + DB，成功后再删旧分块，消除可见性空窗
+    // Phase 3.1: 先写新分块到向量库 + DB，成功后再删旧分块，消除可见性空窗
     const newPoints = candidates.map((item, index) => ({
       id: item.id,
       vector: embedding.vectors[index],
@@ -856,7 +856,7 @@ export class RagIndexService {
       },
     }));
 
-    // 1. Qdrant 写入新分块
+    // 1. 向量库写入新分块
     try {
       await this.vectorStoreService.upsertPoints(newPoints);
     } catch (error) {
@@ -900,7 +900,7 @@ export class RagIndexService {
         })),
       });
     } catch (error) {
-      // DB 写入失败，回滚：删除刚写的新 Qdrant 分块
+      // DB 写入失败，回滚：删除刚写的新向量分块
       await this.vectorStoreService.deletePoints(candidates.map((item) => item.id)).catch(() => {});
       throw error;
     }

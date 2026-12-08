@@ -131,8 +131,8 @@ export default function KnowledgeOpsTab({
             </div>
             <div>
               <div className="font-medium text-foreground">{uiI18n.t("knowledgeBaseConnection", {ns: "knowledge"})}</div>
-              <div className="mt-1">{ragHealth?.qdrant.ok ? uiI18n.t("connectionHealthy", {ns: "knowledge"}) : uiI18n.t("connectionFailed", {ns: "knowledge"})}</div>
-              {ragHealth?.qdrant.detail ? <div className="mt-1 break-words">{ragHealth.qdrant.detail}</div> : null}
+              <div className="mt-1">{(ragHealth?.vectorStore ?? ragHealth?.qdrant)?.ok ? uiI18n.t("connectionHealthy", {ns: "knowledge"}) : uiI18n.t("connectionFailed", {ns: "knowledge"})}</div>
+              {(ragHealth?.vectorStore ?? ragHealth?.qdrant)?.detail ? <div className="mt-1 break-words">{(ragHealth?.vectorStore ?? ragHealth?.qdrant)?.detail}</div> : null}
             </div>
             {ragHealthNotice ? <div className="sm:col-span-2">{ragHealthNotice}</div> : null}
           </div>

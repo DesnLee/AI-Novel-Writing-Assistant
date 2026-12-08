@@ -112,11 +112,18 @@ export interface RagSettingsStatus {
   embeddingRetryBaseMs: number;
   embeddingConcurrency: number;
   enabled: boolean;
+  vectorStoreProvider: "qdrant" | "surrealdb";
   qdrantUrl: string;
   qdrantApiKeyConfigured: boolean;
   qdrantTimeoutMs: number;
   qdrantUpsertMaxBytes: number;
   qdrantUpsertConcurrency: number;
+  surrealdbUrl: string;
+  surrealdbNamespace: string;
+  surrealdbDatabase: string;
+  surrealdbUsername: string;
+  surrealdbPasswordConfigured: boolean;
+  surrealdbTimeoutMs: number;
   chunkSize: number;
   chunkOverlap: number;
   vectorCandidates: number;
@@ -280,12 +287,20 @@ export async function saveRagSettings(payload: {
   embeddingRetryBaseMs: number;
   embeddingConcurrency: number;
   enabled: boolean;
+  vectorStoreProvider: "qdrant" | "surrealdb";
   qdrantUrl: string;
   qdrantApiKey?: string;
   clearQdrantApiKey?: boolean;
   qdrantTimeoutMs: number;
   qdrantUpsertMaxBytes: number;
   qdrantUpsertConcurrency: number;
+  surrealdbUrl: string;
+  surrealdbNamespace: string;
+  surrealdbDatabase: string;
+  surrealdbUsername: string;
+  surrealdbPassword?: string;
+  clearSurrealdbPassword?: boolean;
+  surrealdbTimeoutMs: number;
   chunkSize: number;
   chunkOverlap: number;
   vectorCandidates: number;
@@ -313,11 +328,18 @@ export async function saveRagSettings(payload: {
         | "embeddingRetryBaseMs"
         | "embeddingConcurrency"
         | "enabled"
+        | "vectorStoreProvider"
         | "qdrantUrl"
         | "qdrantApiKeyConfigured"
         | "qdrantTimeoutMs"
         | "qdrantUpsertMaxBytes"
         | "qdrantUpsertConcurrency"
+        | "surrealdbUrl"
+        | "surrealdbNamespace"
+        | "surrealdbDatabase"
+        | "surrealdbUsername"
+        | "surrealdbPasswordConfigured"
+        | "surrealdbTimeoutMs"
         | "chunkSize"
         | "chunkOverlap"
         | "vectorCandidates"
