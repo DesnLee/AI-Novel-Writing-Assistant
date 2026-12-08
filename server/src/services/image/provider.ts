@@ -152,6 +152,26 @@ function normalizeOptionalEnum<T extends string>(value: T | undefined, skipValue
   return value;
 }
 
+function buildImageProviderHttpError(input: {
+  provider: LLMProvider;
+  status: number;
+  detail: string;
+  endpoint: "generations" | "edits";
+}): Error {
+  const detail = input.detail.trim();
+  if (
+    input.provider === "ollama"
+    && input.status === 404
+    && /page not found/i.test(detail)
+  ) {
+    return new Error("当前 Ollama 服务不支持 OpenAI 图片接口（/images/generations 或 /images/edits）。请改用支持该接口的图像服务，或在模型配置中将 Ollama 的 Base URL 指向兼容 OpenAI Images 的网关。", {
+      cause: detail,
+    });
+  }
+  const endpointLabel = input.endpoint === "edits" ? "edits" : "generations";
+  return new Error(`Image API (${endpointLabel}) request failed (${input.status}): ${detail || "unknown error"}`);
+}
+
 export function buildImageGenerationRequestBody(input: ImageProviderGenerateInput): Record<string, unknown> {
   const requestBody: Record<string, unknown> = {
     model: input.model,
@@ -256,7 +276,12 @@ async function generateWithFileRef(
 
   if (!response.ok) {
     const detail = await response.text();
-    throw new Error(`Image API (edits) request failed (${response.status}): ${detail || "unknown error"}`);
+    throw buildImageProviderHttpError({
+      provider: input.provider,
+      status: response.status,
+      detail,
+      endpoint: "edits",
+    });
   }
 
   const payload = (await response.json()) as unknown;
@@ -311,7 +336,12 @@ export async function generateImagesByProvider(input: ImageProviderGenerateInput
 
     if (!response.ok) {
       const detail = await response.text();
-      throw new Error(`Image API request failed (${response.status}): ${detail || "unknown error"}`);
+      throw buildImageProviderHttpError({
+        provider: input.provider,
+        status: response.status,
+        detail,
+        endpoint: "generations",
+      });
     }
 
     const payload = (await response.json()) as unknown;
