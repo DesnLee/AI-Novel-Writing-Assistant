@@ -8,6 +8,7 @@ import type {
   VectorSearchResult,
 } from "../VectorStoreService";
 import { protectRagRead, RagIndexUnavailableError } from "../execution";
+import { runWithConcurrency } from "../utils";
 
 interface SurrealSqlResponse {
   status: string;
@@ -29,6 +30,8 @@ function sqlString(value: string): string {
 function recordId(table: string, id: string): string {
   return `type::record(${sqlString(table)}, ${sqlString(id)})`;
 }
+
+const SURREALDB_MAX_SQL_BYTES = 512 * 1024;
 
 export class SurrealDbVectorStore {
   private ensuredDimension = 0;
@@ -143,11 +146,53 @@ export class SurrealDbVectorStore {
   async upsertPoints(points: QdrantPoint[]): Promise<void> {
     if (points.length === 0) return;
     const table = this.table();
-    const statements = points.map((point) =>
-      `UPSERT ${recordId(table, point.id)} CONTENT `
-      + JSON.stringify({ ...point.payload, vector: point.vector, pointId: point.id, _ragPoint: true })
-      + ";");
-    await this.query(statements.join("\n"));
+    const statements = points.map((point) => {
+      const statement = `UPSERT ${recordId(table, point.id)} CONTENT `
+        + JSON.stringify({ ...point.payload, vector: point.vector, pointId: point.id, _ragPoint: true })
+        + ";";
+      const bytes = Buffer.byteLength(statement, "utf8");
+      if (bytes > SURREALDB_MAX_SQL_BYTES) {
+        throw new Error(
+          `SurrealDB single point SQL is too large: point=${point.id}, bytes=${bytes}, limit=${SURREALDB_MAX_SQL_BYTES}`,
+        );
+      }
+      return { statement, bytes };
+    });
+    const batches: string[][] = [];
+    let batch: string[] = [];
+    let batchBytes = 0;
+    for (const item of statements) {
+      const separatorBytes = batch.length > 0 ? 1 : 0;
+      if (batch.length > 0 && batchBytes + separatorBytes + item.bytes > SURREALDB_MAX_SQL_BYTES) {
+        batches.push(batch);
+        batch = [];
+        batchBytes = 0;
+      }
+      batch.push(item.statement);
+      batchBytes += (batch.length > 1 ? 1 : 0) + item.bytes;
+    }
+    if (batch.length > 0) batches.push(batch);
+
+    await runWithConcurrency(batches, ragConfig.qdrantUpsertConcurrency, async (items) => {
+      await this.upsertSqlBatch(items);
+    });
+  }
+
+  private async upsertSqlBatch(statements: string[]): Promise<void> {
+    try {
+      await this.query(statements.join("\n"));
+    } catch (error) {
+      if (
+        !(error instanceof Error)
+        || !error.message.includes("SurrealDB 请求失败(413)")
+        || statements.length <= 1
+      ) {
+        throw error;
+      }
+      const splitAt = Math.ceil(statements.length / 2);
+      await this.upsertSqlBatch(statements.slice(0, splitAt));
+      await this.upsertSqlBatch(statements.slice(splitAt));
+    }
   }
 
   async deletePoints(pointIds: string[]): Promise<void> {
