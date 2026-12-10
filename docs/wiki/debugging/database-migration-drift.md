@@ -22,6 +22,8 @@ Prisma schema 描述应用当前期望的数据结构，但已安装桌面版和
 
 `pnpm dev` 先准备数据库，再启动开发服务。监听器同时观察两份 Prisma schema。子进程载入 API 前会核对所选 schema 的准备记录，普通业务代码热更新沿用已准备的结构。若 schema 在服务运行中变化，先检查实际数据库与目标 schema 的差异，将新增表、索引和单列添加放在同一事务里执行，再生成客户端。遇到表重建或移除列时停止启动，应核对迁移及备份后按对应数据库的升级流程处理。
 
+开发准备还必须核对 Prisma generated client 的真实 `activeProvider`。只检查 schema mtime、stamp 或客户端入口文件存在会漏掉“同一工作区刚生成 SQLite 客户端，随后切回 PostgreSQL”这类状态；此时 adapter 与 generated provider 会冲突并在创建 `PrismaClient` 时立即失败。`ensure-dev-prisma.cjs` 应读取 generated `index.js` 的 provider，与 `.env` / `DATABASE_URL` 解析出的运行时 provider 比较，不一致时只重新执行 `prisma generate`，不重置或迁移数据库。
+
 大纲可打开、对话读取返回 500 时，先用同一项目 ID 核对对话接口和开发日志。Prisma `P2021` 指向缺表，`P2022` 指向缺列。核对服务实际连接的库中是否有 `AgentConversationTurn` 以及 `OutlineProposal.characterNodeId`。生成的客户端有模型、独立测试库能读写，都不能证明正在使用的库具备相同结构。验证应经过页面使用的代理读取原项目，并核对修订版本。
 
 ### 各数据库的迁移规则

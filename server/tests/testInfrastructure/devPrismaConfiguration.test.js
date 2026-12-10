@@ -10,11 +10,37 @@ const scriptPath = path.resolve(__dirname, "../../scripts/ensure-dev-prisma.cjs"
 
 // Execute the actual preparation script with real dotenv parsing and isolated files.
 // Prisma and native binding subprocesses are intercepted, so no database is opened.
-function prepareFixture(localConfiguration, inheritedEnvironment = {}, watchPlan) {
+function prepareFixture(localConfiguration, inheritedEnvironment = {}, watchPlan, generatedProvider, preparedProvider) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "dev-prisma-configuration-"));
   fs.mkdirSync(path.join(root, "src/prisma"), { recursive: true });
   for (const schema of ["schema.prisma", "schema.sqlite.prisma"]) {
     fs.writeFileSync(path.join(root, "src/prisma", schema), "fixture schema");
+  }
+  if (generatedProvider) {
+    fs.mkdirSync(path.join(root, "node_modules/@prisma/client"), { recursive: true });
+    fs.mkdirSync(path.join(root, "node_modules/.prisma/client"), { recursive: true });
+    fs.writeFileSync(path.join(root, "node_modules/@prisma/client/index.js"), "module.exports = {};\n");
+    fs.writeFileSync(
+      path.join(root, "node_modules/.prisma/client/index.js"),
+      `"activeProvider": "${generatedProvider}"\n`,
+    );
+  }
+  if (preparedProvider) {
+    fs.mkdirSync(path.join(root, ".tmp"), { recursive: true });
+    fs.writeFileSync(path.join(root, "dev.db"), "");
+    fs.writeFileSync(
+      path.join(root, ".tmp/prisma-dev-prepare.json"),
+      JSON.stringify({
+        schemaMtimeMs: fs.statSync(path.join(
+          root,
+          preparedProvider === "postgresql" ? "src/prisma/schema.prisma" : "src/prisma/schema.sqlite.prisma",
+        )).mtimeMs,
+        prismaSchemaPath: preparedProvider === "postgresql"
+          ? "src/prisma/schema.prisma"
+          : "src/prisma/schema.sqlite.prisma",
+        databaseProvider: preparedProvider,
+      }),
+    );
   }
   if (localConfiguration !== null) fs.writeFileSync(path.join(root, ".env"), localConfiguration);
   const environment = { ...inheritedEnvironment };
@@ -71,6 +97,23 @@ test("missing local configuration preserves the existing SQLite default without 
   assert.equal(result.environment.DIRECTOR_NEXT_ENABLED, undefined);
   assert.equal(result.calls.length, 2);
   for (const call of result.calls) assert.equal(call.args.at(-1), "src/prisma/schema.sqlite.prisma");
+});
+
+test("development preparation regenerates a client generated for the wrong database provider", () => {
+  const result = prepareFixture(
+    "DATABASE_URL=postgresql://localhost/ai_novel\n",
+    {},
+    undefined,
+    "sqlite",
+  );
+  assert.equal(result.calls.filter((call) => call.args[1] === "generate").length, 1);
+  assert.equal(result.calls.at(-1).args.at(-1), "src/prisma/schema.prisma");
+});
+
+test("watch does not reuse a prepared stamp when the generated client provider changed", () => {
+  const result = prepareFixture(null, {}, "", "postgresql", "sqlite");
+  assert.equal(result.calls.filter((call) => call.args[1] === "generate").length, 1);
+  assert.equal(result.calls.at(-1).args.at(-1), "src/prisma/schema.sqlite.prisma");
 });
 
 test("watch prepares an added conversation table and index before loading the new client", () => {

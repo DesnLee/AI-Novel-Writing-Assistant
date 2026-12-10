@@ -52,6 +52,7 @@
 #### 修复
 
 - AI 开书向导在模型返回带引号、换行或流式乱码的结构化结果时，会自动清理语法噪声并保留完整方案，减少多次提示“本轮开书构思未完成”。
+- 开发服务启动前会核对实际数据库类型与 Prisma 客户端，切换 SQLite / PostgreSQL 后自动准备正确客户端，避免因适配器不匹配而启动失败。
 
 [查看完整更新历史](docs/releases/release-notes.md) · [角色功能开发计划](docs/plans/character-system-upgrade-plan.md) · [查看已发布的桌面安装包](https://github.com/ExplosiveCoderflome/AI-Novel-Writing-Assistant/releases/latest)
 

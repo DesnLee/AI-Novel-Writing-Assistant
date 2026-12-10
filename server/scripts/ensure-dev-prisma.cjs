@@ -100,6 +100,19 @@ function canLoadPrismaClient() {
   return result.status === 0;
 }
 
+function readGeneratedClientProvider() {
+  try {
+    const realClientEntry = fs.realpathSync(generatedClientPath);
+    const prismaPackageDir = path.dirname(realClientEntry);
+    const generatedEntry = path.join(prismaPackageDir, "..", "..", ".prisma", "client", "index.js");
+    const content = fs.readFileSync(generatedEntry, "utf8");
+    const match = content.match(/"activeProvider"\s*:\s*"(sqlite|postgresql)"/);
+    return match?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
 function resolveBetterSqlite3Dir() {
   const adapterEntryPath = require.resolve("@prisma/adapter-better-sqlite3", {
     paths: [rootDir],
@@ -203,10 +216,19 @@ function main(watching) {
     || stamp.schemaMtimeMs !== schemaMtimeMs
     || stamp.prismaSchemaPath !== runtimeConfig.prismaSchemaPath
     || stamp.databaseProvider !== runtimeConfig.provider;
+  const generatedProvider = readGeneratedClientProvider();
   // The launcher already checked the native binding and client before starting this watcher.
-  if (watching && !schemaChanged && (!dbPath || fs.existsSync(dbPath)) && fs.existsSync(generatedClientPath)) return;
+  if (
+    watching
+    && !schemaChanged
+    && (!dbPath || fs.existsSync(dbPath))
+    && fs.existsSync(generatedClientPath)
+    && generatedProvider === runtimeConfig.provider
+  ) return;
   if (runtimeConfig.provider === "sqlite") ensureBetterSqlite3Binding();
-  const missingGeneratedClient = !fs.existsSync(generatedClientPath) || !canLoadPrismaClient();
+  const missingGeneratedClient = !fs.existsSync(generatedClientPath)
+    || !canLoadPrismaClient()
+    || generatedProvider !== runtimeConfig.provider;
   const missingDb = dbPath ? !fs.existsSync(dbPath) : false;
 
   if (!schemaChanged && !missingGeneratedClient && !missingDb) {
