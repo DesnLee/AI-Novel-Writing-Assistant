@@ -127,6 +127,56 @@ test("parseStructuredLlmRawContentDetailed accepts markdown fenced JSON without 
   assert.equal(result.repairAttempts, 0);
 });
 
+test("parseStructuredLlmRawContentDetailed repairs unescaped quotes and streaming noise without another model call", async () => {
+  const originalGetLLM = factory.getLLM;
+  factory.getLLM = async () => {
+    throw new Error("deterministic JSON syntax recovery should avoid repair");
+  };
+
+  try {
+    const result = await structuredInvoke.parseStructuredLlmRawContentDetailed({
+      rawContent: [
+        "模型先解释了一遍。",
+        "```json",
+        [
+          "{",
+          '  "replyText": "这个设定太有趣了。而且"翻身"一词决定了开局。",',
+          '  "quickReplies": ["走都市逆袭", "走双时空"],',
+          '  "brief": { "workingTitle": "古代幕僚团" },',
+          '  "readyToLaunch": false,',
+          '  "missingNotes": ["先确定主战场"]',
+          "}",
+        ].join("\n"),
+        "```",
+      ].join("\n"),
+      schema: z.object({
+        replyText: z.string(),
+        quickReplies: z.array(z.string()),
+        brief: z.object({ workingTitle: z.string() }),
+        readyToLaunch: z.boolean(),
+        missingNotes: z.array(z.string()),
+      }),
+      provider: "ollama",
+      model: "qwen4:35b-a3b-q4_K_M",
+      label: "structured.invoke.book-opening-noise",
+      maxRepairAttempts: 1,
+      strategy: "prompt_json",
+      profile: resolveStructuredOutputProfile({
+        provider: "ollama",
+        model: "qwen4:35b-a3b-q4_K_M",
+        executionMode: "structured",
+      }),
+    });
+
+    assert.equal(result.data.replyText, "这个设定太有趣了。而且\"翻身\"一词决定了开局。");
+    assert.equal(result.data.brief.workingTitle, "古代幕僚团");
+    assert.equal(result.repairUsed, false);
+    assert.equal(result.repairAttempts, 0);
+  } finally {
+    factory.getLLM = originalGetLLM;
+  }
+});
+
 test("parseStructuredLlmRawContentDetailed rejects empty model output without invoking JSON repair", async () => {
   const originalGetLLM = factory.getLLM;
   let repairInvoked = false;

@@ -20,7 +20,8 @@
 - **渐进合并与目录白名单校验**：`mergeBookOpeningBrief` 在每轮只覆盖模型新产出的非空字段，保留前几轮已敲定的内容；`genreId` 与 `primaryStoryModeId` 必须严格匹配数据库真实 `NovelGenre` / `NovelStoryMode` 目录（允许按名称回退匹配真实 ID，拒绝编造 ID）。
 - **防重复立项**：成功立项后，`launchedNovelId` 与 `launchedTitle` 会写回最新已完成轮次的 `resultPayloadJson`；若再次触发同一会话的 `launch`，直接返回已创建小说路由 `/lab/director/:novelId`。
 - **立项重试补存承接合同**。小说已创建且合同字段为空时，重试可在首个导演任务启动前补存仍匹配拆书和贴近方式的已采用合同。启动时校验开书输入和小说使用同一份合同。已保存的合同和已创建的导演任务快照继续沿用。
-- **Prompt 契约**：`novel.director.book_opening_agent@v2` 必须保持纯 JSON-Schema 可序列化（可选字段统一 `.nullable().optional()`，禁止 `z.preprocess`），配置 `repairPolicy` 防止结构化修复清空 `brief` 或 `quickReplies`，并在 `promptAssetLoaderEntries.ts` 注册。
+- **Prompt 契约**：`novel.director.book_opening_agent@v3` 必须保持纯 JSON-Schema 可序列化（可选字段统一 `.nullable().optional()`，禁止 `z.preprocess`），配置 `repairPolicy` 防止结构化修复清空 `brief` 或 `quickReplies`，并在 `promptAssetLoaderEntries.ts` 注册。
+- **脆弱模型输出约束**：开书回合必须只返回单个 JSON 值，字符串内双引号和换行必须转义；统一结构化解析器可确定性移除不可见流式填充并修复 JSON 字符串内未转义双引号。此清洗只处理语法，不可判断或补造创作语义，业务字段仍须通过 Schema。
 - **可选参考拆书仿写模式（Opt-in）**：
   - 正常原创开书不绑定参考拆书；前端可以显式传 `referenceBookAnalysisId: null`。服务端清空参考元数据，纯原创 Prompt 不注入参考材料。
   - 当挂载已成功的 `BookAnalysis` 时，支持两种结构化贴近方式：`same_genre_skeleton`（同题仿写，默认：锁定同题材赛道与主线阶段骨架，替换人物、世界观与专名）与 `structure_only`（结构借鉴：只学习节奏、钩子与写法）。
@@ -34,6 +35,7 @@
 ## Failure Modes
 
 - **Schema 无法被 `toJSONSchema` 序列化**：会破坏结构化修复链路；单测 `bookOpeningAgent.test.js` 已锁定 `toJSONSchema(bookOpeningAgentOutputSchema)`。
+- **模型输出 prose + fenced JSON 或 JSON 内夹带未转义引号**：先确认解析器的确定性语法恢复是否生效，再检查 Prompt 是否为 `@v3`；不要仅增加 repair 次数让同一弱模型重复损坏输出。
 - **模型编造题材或推进模式 ID**：若直接透传给 `createNovel` 会触发外键错误；`mergeBookOpeningBrief` 会将不在目录中的 ID 置空，同时保留自然语言名称供开书描述使用。
 - **方案尚缺核心字段时误触开书**：前后端双端校验 `workingTitle` 与 `logline` 非空后才允许启动立项。
 - **参考条与立项结果不一致**：先比较发送与立项请求中的显式参考字段，再检查已保存会话和 `reference.ts` 的解析结果；不要通过清空历史对话或重置数据库掩盖状态问题。

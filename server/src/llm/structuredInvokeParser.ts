@@ -80,37 +80,97 @@ function tryFixTruncatedJson(raw: string): string {
   return fixed;
 }
 
-function tryParseStructuredJsonValue(source: string): { parsed: unknown } | { error: string } {
-  try {
-    return {
-      parsed: JSON.parse(extractJSONValue(source)) as unknown,
-    };
-  } catch (error) {
-    const fixed = tryFixTruncatedJson(source);
-    if (fixed === source) {
-      return {
-        error: [
-          "JSON 解析失败：",
-          error instanceof Error ? error.message : String(error),
-        ].join("\n"),
-      };
+function stripJsonNoise(raw: string): string {
+  return raw.replace(/[\uE000-\uF8FF\u200B-\u200D\uFEFF]/g, "");
+}
+
+function repairMalformedJsonStrings(raw: string): string {
+  const text = stripJsonNoise(raw);
+  const objectStart = text.indexOf("{");
+  const arrayStart = text.indexOf("[");
+  const start = objectStart < 0
+    ? arrayStart
+    : arrayStart < 0
+      ? objectStart
+      : Math.min(objectStart, arrayStart);
+  if (start < 0) {
+    return text;
+  }
+
+  let result = text.slice(0, start);
+  let inString = false;
+  let escaped = false;
+  for (let index = start; index < text.length; index += 1) {
+    const char = text[index]!;
+    if (!inString) {
+      result += char;
+      if (char === "\"") inString = true;
+      continue;
+    }
+    if (escaped) {
+      result += char;
+      escaped = false;
+      continue;
+    }
+    if (char === "\\") {
+      result += char;
+      escaped = true;
+      continue;
+    }
+    if (char === "\n") {
+      result += "\\n";
+      continue;
+    }
+    if (char === "\r") {
+      result += "\\r";
+      continue;
+    }
+    if (char === "\t") {
+      result += "\\t";
+      continue;
+    }
+    if (char !== "\"") {
+      result += char;
+      continue;
     }
 
-    try {
-      return {
-        parsed: JSON.parse(extractJSONValue(fixed)) as unknown,
-      };
-    } catch (fixedError) {
-      return {
-        error: [
-          "JSON 解析失败：",
-          error instanceof Error ? error.message : String(error),
-          "截断修复后仍失败：",
-          fixedError instanceof Error ? fixedError.message : String(fixedError),
-        ].join("\n"),
-      };
+    let nextIndex = index + 1;
+    while (nextIndex < text.length && /\s/.test(text[nextIndex]!)) nextIndex += 1;
+    const next = text[nextIndex];
+    if (next === undefined || next === ":" || next === "," || next === "}" || next === "]") {
+      result += char;
+      inString = false;
+    } else {
+      result += "\\\"";
     }
   }
+  return result;
+}
+
+function tryParseStructuredJsonValue(source: string): { parsed: unknown } | { error: string } {
+  const candidates = [source];
+  const repaired = repairMalformedJsonStrings(source);
+  if (repaired !== source) candidates.push(repaired);
+  for (const candidate of [...candidates]) {
+    const truncated = tryFixTruncatedJson(candidate);
+    if (!candidates.includes(truncated)) candidates.push(truncated);
+  }
+  let firstError: unknown = null;
+  for (const candidate of candidates) {
+    try {
+      return {
+        parsed: JSON.parse(extractJSONValue(candidate)) as unknown,
+      };
+    } catch (error) {
+      firstError ??= error;
+    }
+  }
+  return {
+    error: [
+      "JSON 解析失败：",
+      firstError instanceof Error ? firstError.message : String(firstError),
+    ].join("\n"),
+  };
 }
 
 function tryUnwrapSingletonArrayWrapper<T>(

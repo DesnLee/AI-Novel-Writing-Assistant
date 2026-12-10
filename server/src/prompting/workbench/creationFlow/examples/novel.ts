@@ -56,7 +56,7 @@ const novelShortStorySegmentWriteExamplePlan = {
 };
 
 export const novelExamples: Record<string, unknown> = {
-  "novel.director.book_opening_agent@v2": {
+  "novel.director.book_opening_agent@v3": {
     catalogText: "〈题材、故事模式与参考作品〉", currentBriefText: "〈当前开书方案〉",
     history: [], requestText: "我想写一个守夜人发现故乡秘密的故事。",
   },

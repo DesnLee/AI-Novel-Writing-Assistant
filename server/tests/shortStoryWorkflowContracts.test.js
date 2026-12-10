@@ -76,7 +76,7 @@ test("all creation and short story prompts are registered structured assets", ()
 test("short-story and opening prompt declarations match their assets and workbench samples", () => {
   const {promptAssetLoaderEntries} = require("../dist/prompting/registry/promptAssetLoaderEntries");
   const {readCreationFlowTemplate} = require("../dist/prompting/workbench/creationFlow");
-  for (const key of ["creation.short_story.reference.extract@v2", "novel.short_story.patch.repair@v9", "novel.director.book_opening_agent@v2"]) {
+  for (const key of ["creation.short_story.reference.extract@v2", "novel.short_story.patch.repair@v9", "novel.director.book_opening_agent@v3"]) {
     const entry = promptAssetLoaderEntries.find(entry => entry.key === key);
     assert.ok(entry, `missing declared loader ${key}`);
     const asset = entry.load();
