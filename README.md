@@ -47,16 +47,18 @@
 
 ## 最新更新
 
-### 2026-12-10
+### 2026-12-13 · v0.9.4
 
 #### 修复
 
+- 修复「AI 对话开书」在模型生成较长的参考承接方案、故事定位、核心设定或快捷回复选项时，因收尾校验超长导致整轮失败、方案丢失且反复重试持续消耗额度的问题：方案合并与保存前会按字段上限平滑收束并正常展示结果，同时引导参考承接方案保持简练。
+- 修复「AI 对话开书」单轮失败时仅显示笼统提示且在页面上重复显示两次的问题：真实失败原因会清晰记录并直接展示在当前轮次中，方便快速定位并调整重试。
 - AI 开书向导在模型返回带引号、换行或流式乱码的结构化结果时，会自动清理语法噪声并保留完整方案，减少多次提示“本轮开书构思未完成”。
 - 开发服务启动前会核对实际数据库类型与 Prisma 客户端，切换 SQLite / PostgreSQL 后自动准备正确客户端，避免因适配器不匹配而启动失败。
 
 [查看完整更新历史](docs/releases/release-notes.md) · [角色功能开发计划](docs/plans/character-system-upgrade-plan.md) · [查看已发布的桌面安装包](https://github.com/ExplosiveCoderflome/AI-Novel-Writing-Assistant/releases/latest)
 
-正式桌面版以 GitHub Release 的 **v0.9.1** 五平台安装包为准。新包发布前，可从 [GitHub Releases](https://github.com/ExplosiveCoderflome/AI-Novel-Writing-Assistant/releases/latest) 下载当前正式版。`v0.9.0`、`v0.8.14`、`v0.8.13`、`v0.8.12`、`v0.8.11`、`v0.8.10`、`v0.8.9`、`v0.8.8`、`v0.8.7` 和 `v0.8.6` 均提供完整五平台安装包，`v0.8.5` 亦为完整五平台，`v0.8.4` 缺 Windows 包，`v0.8.3` 标签曾推送但打包失败、无安装包，`v0.8.2` 附注标签也不对应可下载版本。功能与致谢见[完整更新历史](docs/releases/release-notes.md)。开发版功能需要在源码环境中验证。
+正式桌面版以 GitHub Release 的 **v0.9.4** 五平台安装包为准。新包发布前，可从 [GitHub Releases](https://github.com/ExplosiveCoderflome/AI-Novel-Writing-Assistant/releases/latest) 下载当前正式版。`v0.9.3`、`v0.9.2`、`v0.9.1`、`v0.9.0`、`v0.8.14`、`v0.8.13`、`v0.8.12`、`v0.8.11`、`v0.8.10`、`v0.8.9`、`v0.8.8`、`v0.8.7` 和 `v0.8.6` 均提供完整五平台安装包，`v0.8.5` 亦为完整五平台，`v0.8.4` 缺 Windows 包，`v0.8.3` 标签曾推送但打包失败、无安装包，`v0.8.2` 附注标签也不对应可下载版本。功能与致谢见[完整更新历史](docs/releases/release-notes.md)。开发版功能需要在源码环境中验证。
 
 ## 赞助与支持
 
@@ -68,7 +70,7 @@
   <a href="https://www.vultr.com/"><img src="./assets/sponsors/vultr.svg" alt="Powered by Vultr" height="72" /></a>
 </p>
 
-<p align="center">This project is tested with <a href="https://www.browserstack.com/">BrowserStack</a>. Documentation powered by <a href="https://mintlify.com">Mintlify</a>.</p>
+<p align="center">This project is tested with <a href="https://www.browserstack.com/">BrowserStack</a>. Documentation powered by <a href="https://mintlify.com">Mintlify</a>. Hosting sponsored by <a href="https://www.simafri.com/en/managed-vps/">Simafri</a> (managed VPS).</p>
 
 <!-- Verified on DartNode: DNOS-0F4D2E99 -->
 
@@ -133,8 +135,16 @@ V2 单章默认上限为 **100,000 Tokens**，累计包含该章的生成、检�
 
 | 选择 | 下载文件 | 适合谁 |
 | --- | --- | --- |
-| 安装版 | `Biz-Novel-Studio-<版本>-setup-x64.exe` | 长期使用，按安装向导完成安装 |
-| 便携版 | `Biz-Novel-Studio-<版本>-portable-x64.exe` | 希望从独立目录直接启动 |
+| Windows 安装版 | `Biz-Novel-Studio-<版本>-setup-x64.exe` | 长期使用，按安装向导完成安装 |
+| Windows 便携版 | `Biz-Novel-Studio-<版本>-portable-x64.exe` | 希望从独立目录直接启动 |
+| macOS 安装包 | `Biz-Novel-Studio-<版本>-mac-arm64.dmg` / `mac-x64.dmg` | Apple Silicon（M 系列）选 `arm64`，Intel Mac 选 `x64` |
+| Linux 便携包 | `Biz-Novel-Studio-<版本>-linux-x86_64.AppImage` | Linux 桌面用户直接赋权运行 |
+
+> **macOS 首次启动提示**：当前 macOS 安装包采用完整 ad-hoc 签名，尚未接入 Apple Developer 公证。将 `Biz Novel Studio.app` 拖入「应用程序」后，如系统提示「无法验证开发者」或阻止打开，可在**系统设置 → 隐私与安全性**点击**仍要打开**，或在终端执行一次去隔离命令后再启动：
+>
+> ```bash
+> xattr -dr com.apple.quarantine "/Applications/Biz Novel Studio.app"
+> ```
 
 **[前往最新桌面版下载页 →](https://github.com/ExplosiveCoderflome/AI-Novel-Writing-Assistant/releases/latest)**
 
